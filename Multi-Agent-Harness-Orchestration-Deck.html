@@ -1,0 +1,2552 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-view="slides">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智能体编队协同机制深度研究报告（2026）· 交互式演示文稿</title>
+  <style>
+    /* ===== Design Tokens: Dark & Light Themes ===== */
+    html[data-theme="dark"] {
+      --bg: #080c15;
+      --bg-elevated: #0f1626;
+      --card: #131c2e;
+      --card-hover: #18243b;
+      --card-subtle: rgba(255, 255, 255, 0.03);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.30);
+      --text: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --muted: #94a3b8;
+      --primary: #6366f1;
+      --primary-soft: rgba(99, 102, 241, 0.16);
+      --cyan: #22d3ee;
+      --cyan-soft: rgba(34, 211, 238, 0.14);
+      --emerald: #10b981;
+      --emerald-soft: rgba(16, 185, 129, 0.15);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --rose: #f43f5e;
+      --rose-soft: rgba(244, 63, 94, 0.15);
+      --violet: #a855f7;
+      --violet-soft: rgba(168, 85, 247, 0.16);
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      --grid-line: rgba(148, 163, 184, 0.12);
+      --hud-bg: rgba(8, 12, 21, 0.86);
+    }
+
+    html[data-theme="light"] {
+      --bg: #f4f6fb;
+      --bg-elevated: #ffffff;
+      --card: #ffffff;
+      --card-hover: #f8fafc;
+      --card-subtle: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.11);
+      --border-strong: rgba(15, 23, 42, 0.22);
+      --text: #0f172a;
+      --text-secondary: #334155;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --primary-soft: rgba(79, 70, 229, 0.10);
+      --cyan: #0891b2;
+      --cyan-soft: rgba(8, 145, 178, 0.10);
+      --emerald: #059669;
+      --emerald-soft: rgba(5, 150, 105, 0.10);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.12);
+      --rose: #e11d48;
+      --rose-soft: rgba(225, 29, 72, 0.10);
+      --violet: #7c3aed;
+      --violet-soft: rgba(124, 58, 237, 0.10);
+      --shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+      --grid-line: rgba(15, 23, 42, 0.08);
+      --hud-bg: rgba(244, 246, 251, 0.9);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    code, .mono {
+      font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* ===== Top HUD Navigation ===== */
+    .hud-top {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 54px;
+      background: var(--hud-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 100;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 13.5px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--primary), var(--cyan));
+      box-shadow: 0 0 12px var(--primary);
+      flex-shrink: 0;
+    }
+    .brand-sub {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 12px;
+    }
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      border-color: var(--primary);
+      background: var(--card-hover);
+    }
+    .btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .progress-bar-track {
+      position: fixed;
+      top: 54px; left: 0; right: 0;
+      height: 3px;
+      background: var(--border);
+      z-index: 101;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 8.33%;
+      background: linear-gradient(90deg, var(--primary), var(--cyan), var(--emerald));
+      transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ===== Main Stage & View Modes ===== */
+    .deck {
+      padding: 72px 24px 86px;
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    html[data-view="slides"] .slide {
+      display: none;
+      animation: slideFade 0.28s ease;
+    }
+    html[data-view="slides"] .slide.active {
+      display: block;
+    }
+
+    html[data-view="scroll"] .slide {
+      display: block;
+      margin-bottom: 36px;
+      padding-bottom: 32px;
+      border-bottom: 1px dashed var(--border-strong);
+    }
+    html[data-view="scroll"] .hud-bottom {
+      display: none;
+    }
+
+    @keyframes slideFade {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-shell {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: var(--shadow);
+      min-height: calc(100vh - 168px);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+    .slide-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+    .slide-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    .slide-subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+    .slide-num-badge {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* ===== Bottom Slide Controls ===== */
+    .hud-bottom {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--hud-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow);
+      z-index: 100;
+    }
+    .nav-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 6px;
+    }
+    .nav-dot {
+      width: 8px; height: 8px;
+      border-radius: 999px;
+      border: none;
+      background: var(--border-strong);
+      cursor: pointer;
+      padding: 0;
+      transition: all 0.2s ease;
+    }
+    .nav-dot.active {
+      width: 24px;
+      background: var(--primary);
+    }
+    .nav-counter {
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 48px;
+      text-align: center;
+    }
+
+    /* ===== Layout Helpers ===== */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    .grid-asymm { display: grid; grid-template-columns: 1.45fr 1fr; gap: 18px; }
+    .grid-asymm-rev { display: grid; grid-template-columns: 1fr 1.45fr; gap: 18px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+    .card.clickable { cursor: pointer; }
+    .card.clickable:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .card.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary), 0 8px 24px rgba(99, 102, 241, 0.15);
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .tag-primary { background: var(--primary-soft); color: var(--primary); border-color: rgba(99,102,241,0.28); }
+    .tag-cyan { background: var(--cyan-soft); color: var(--cyan); border-color: rgba(34,211,238,0.28); }
+    .tag-emerald { background: var(--emerald-soft); color: var(--emerald); border-color: rgba(16,185,129,0.28); }
+    .tag-amber { background: var(--amber-soft); color: var(--amber); border-color: rgba(245,158,11,0.30); }
+    .tag-rose { background: var(--rose-soft); color: var(--rose); border-color: rgba(244,63,94,0.28); }
+    .tag-violet { background: var(--violet-soft); color: var(--violet); border-color: rgba(168,85,247,0.28); }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin: 4px 0;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* ===== Tabs & Pills ===== */
+    .pill-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text-secondary);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .pill:hover { border-color: var(--primary); color: var(--text); }
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    /* ===== Cover Hero ===== */
+    .hero-banner {
+      background: radial-gradient(circle at 12% 18%, rgba(99, 102, 241, 0.22), transparent 52%),
+                  radial-gradient(circle at 88% 24%, rgba(34, 211, 238, 0.18), transparent 48%),
+                  var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 30px;
+      position: relative;
+    }
+    .hero-title {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin: 10px 0 10px;
+      letter-spacing: -0.025em;
+    }
+    .formula-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    /* ===== Tables ===== */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--card-subtle);
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--text-secondary);
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--card-hover); }
+
+    .search-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      min-width: 220px;
+    }
+    .search-input:focus { border-color: var(--primary); }
+
+    /* ===== Charts & SVG Styling ===== */
+    .chart-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      position: relative;
+    }
+    svg.viz {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .svg-label { fill: var(--text); font-size: 12px; font-weight: 600; }
+    .svg-muted { fill: var(--muted); font-size: 12px; }
+    .svg-grid { stroke: var(--grid-line); stroke-width: 1; }
+    .svg-axis { stroke: var(--border-strong); stroke-width: 1.2; }
+
+    /* ===== Bars ===== */
+    .meter-row { margin-bottom: 10px; }
+    .meter-head {
+      display: flex; justify-content: space-between; gap: 8px;
+      font-size: 12.5px; margin-bottom: 4px;
+    }
+    .meter-track {
+      height: 8px; border-radius: 999px; background: var(--card-subtle);
+      border: 1px solid var(--border); overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%; border-radius: 999px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ===== Range Slider ===== */
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* ===== Callout ===== */
+    .callout {
+      border-radius: 12px;
+      padding: 12px 16px;
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .callout.warn {
+      border-left-color: var(--amber);
+      background: var(--amber-soft);
+    }
+    .callout.danger {
+      border-left-color: var(--rose);
+      background: var(--rose-soft);
+    }
+    .callout.success {
+      border-left-color: var(--emerald);
+      background: var(--emerald-soft);
+    }
+
+    /* ===== Modal (Overview Grid & References) ===== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 200;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-panel {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      max-width: 1080px;
+      width: 100%;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .list-clean {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+    .list-clean li {
+      margin-bottom: 6px;
+      color: var(--text-secondary);
+    }
+    .list-clean li strong { color: var(--text); }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 980px) {
+      .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-asymm, .grid-asymm-rev, .grid-2 { grid-template-columns: 1fr; }
+      .slide-shell { padding: 20px; min-height: auto; }
+      .hero-title { font-size: 24px; }
+      .slide-title { font-size: 20px; }
+    }
+    @media (max-width: 600px) {
+      .grid-5, .grid-4, .grid-3 { grid-template-columns: 1fr; }
+      .brand-sub { display: none; }
+      .deck { padding: 66px 12px 80px; }
+    }
+
+    /* ===== Print / PDF Export ===== */
+    @media print {
+      .hud-top, .hud-bottom, .progress-bar-track, .modal-backdrop { display: none !important; }
+      .deck { padding: 0; max-width: none; }
+      html .slide { display: block !important; page-break-after: always; margin: 0 0 16px 0; border: none; }
+      .slide-shell { box-shadow: none; min-height: auto; border: 1px solid #cbd5e1; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Control Bar -->
+  <header class="hud-top">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>智能体编队协同机制深度研究报告</span>
+      <span class="brand-sub">· 2026 交互式演示文稿</span>
+    </div>
+    <div class="hud-actions">
+      <button class="btn" id="btnOverview" title="快捷键 G">☷ 目录总览</button>
+      <button class="btn" id="btnViewMode" title="切换幻灯片 / 全文滚动模式">▤ 长文模式</button>
+      <button class="btn" id="btnTheme" title="快捷键 T">☀ 切换明暗</button>
+      <button class="btn" id="btnRefs">📚 参考文献</button>
+      <button class="btn" onclick="window.print()">⎙ 导出 PDF</button>
+    </div>
+  </header>
+  <div class="progress-bar-track"><div class="progress-bar-fill" id="progressFill"></div></div>
+
+  <!-- Main Deck Container -->
+  <main class="deck" id="deck">
+
+    <!-- ==================== SLIDE 1: COVER & EXEC SUMMARY ==================== -->
+    <section class="slide active" data-title="封面与五大核心研判">
+      <div class="slide-shell">
+        <div class="hero-banner">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+            <span class="tag tag-cyan">2026 AI SYSTEMS RESEARCH REPORT</span>
+            <span class="formula-chip mono">Agent = Model + Harness</span>
+          </div>
+          <h1 class="hero-title">智能体编队协同机制深度研究报告</h1>
+          <p style="margin:0; color:var(--text-secondary); font-size:15px; max-width:920px;">
+            从主流商业与开源 Agent Harness（Claude Code、Codex/Symphony、Antigravity、Pi、DeepSeek Harness、Cursor、Devin 等），到前沿实验室未完全产品化的大规模集群实战（OpenAI 万级证明集群、Anthropic 16 代理编译器、DeepMind AlphaEvolve、xAI Grok 4.20、Kimi PARL），再到多智能体协同的定量科学边界。
+          </p>
+        </div>
+
+        <div class="grid-5">
+          <div class="card">
+            <div class="kpi-label">覆盖主流与生态 Harness</div>
+            <div class="kpi-value tabular" style="color:var(--primary)">15+</div>
+            <div style="font-size:12px; color:var(--muted)">CLI / IDE / 工厂编排 / 看板控制面</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">实验室最大并发集群</div>
+            <div class="kpi-value tabular" style="color:var(--cyan)">~10,000</div>
+            <div style="font-size:12px; color:var(--muted)">OpenAI Navier-Stokes 88h / 130B Token</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">误差放大控制（MIT/Google）</div>
+            <div class="kpi-value tabular" style="color:var(--emerald)">17.2× → 4.4×</div>
+            <div style="font-size:12px; color:var(--muted)">无监督独立群 vs 中心化验证闸门</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">并行 vs 串行收益分异</div>
+            <div class="kpi-value tabular" style="color:var(--amber)">+80.9% / −70%</div>
+            <div style="font-size:12px; color:var(--muted)">任务结构直接决定多智能体生死</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">开源框架失败率（MAST）</div>
+            <div class="kpi-value tabular" style="color:var(--rose)">41%–86.7%</div>
+            <div style="font-size:12px; color:var(--muted)">UC Berkeley 1,600+ 轨迹实证诊断</div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div style="font-size:13px; font-weight:700; color:var(--muted); letter-spacing:0.04em;">点击切换查看五大核心战略判断（Executive Theses）：</div>
+          <div class="pill-bar" id="thesisTabs"></div>
+          <div class="card" id="thesisDetail" style="border-left:4px solid var(--primary);"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: FOUR WALLS & 5D TAXONOMY ==================== -->
+    <section class="slide" data-title="单智能体硬瓶颈与五维框架">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 01 · PROBLEM STATEMENT & TAXONOMY</div>
+            <h2 class="slide-title">为什么单智能体会撞墙？编队协同的五维分析标尺</h2>
+            <p class="slide-subtitle">即便上下文窗口扩展至 2M Token，单体单线程架构仍面临结构性硬约束</p>
+          </div>
+          <span class="slide-num-badge mono">02 / 12</span>
+        </div>
+
+        <div class="grid-4">
+          <div class="card" style="border-top:3px solid var(--rose)">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>1. 上下文腐烂</strong>
+              <span class="tag tag-rose">Context Rot</span>
+            </div>
+            <p style="font-size:12.5px; color:var(--muted); margin:8px 0;">搜索日志、报错堆栈与试错轨迹持续累积，引发注意力稀释与指令漂移。</p>
+            <div style="font-size:12px; color:var(--emerald); font-weight:600;">→ 破局：子代理摘要压缩 / Ralph 硬重置</div>
+          </div>
+          <div class="card" style="border-top:3px solid var(--amber)">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>2. 注意力与吞吐上限</strong>
+              <span class="tag tag-amber">3–5 窗口瓶颈</span>
+            </div>
+            <p style="font-size:12.5px; color:var(--muted); margin:8px 0;">串行修改耗时漫长；人类手工盯梢超 3–5 个并发会话即遭遇切换疲劳。</p>
+            <div style="font-size:12px; color:var(--emerald); font-weight:600;">→ 破局：Worktree 并行 / Symphony 看板控制面</div>
+          </div>
+          <div class="card" style="border-top:3px solid var(--cyan)">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>3. 环境与代码写冲突</strong>
+              <span class="tag tag-cyan">Race Condition</span>
+            </div>
+            <p style="font-size:12.5px; color:var(--muted); margin:8px 0;">多代理共享同一目录互相覆写或锁死；缺乏隐式决策同步导致产物割裂。</p>
+            <div style="font-size:12px; color:var(--emerald); font-weight:600;">→ 破局：Git Worktree / Docker / 多读单写</div>
+          </div>
+          <div class="card" style="border-top:3px solid var(--violet)">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>4. 自我确认偏误</strong>
+              <span class="tag tag-violet">Self-Bias</span>
+            </div>
+            <p style="font-size:12.5px; color:var(--muted); margin:8px 0;">同一模型权重与上下文既当运动员又当裁判，倾向为自身幻觉辩护。</p>
+            <div style="font-size:12px; color:var(--emerald); font-weight:600;">→ 破局：无上下文 Review / 反对派 / 机械神谕</div>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1; display:flex; flex-direction:column; gap:14px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <strong style="font-size:15px;">五维编队分析标尺（交互式演进光谱）</strong>
+              <span style="font-size:12.5px; color:var(--muted); margin-left:8px;">点击任意维度查看设计谱系与代表系统</span>
+            </div>
+            <div class="pill-bar" id="dimTabs"></div>
+          </div>
+          <div id="dimSpectrum" class="grid-4" style="margin-top:4px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: INTERACTIVE QUADRANT MAP ==================== -->
+    <section class="slide" data-title="主流 Harness 定位象限图">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 02 · HARNESS LANDSCAPE MAP</div>
+            <h2 class="slide-title">主流 Agent Harness 编队定位全景象限图</h2>
+            <p class="slide-subtitle">点击图中任意气泡，查看对应系统的拓扑、隔离、通信机制与代表性亮点</p>
+          </div>
+          <span class="slide-num-badge mono">03 / 12</span>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+          <div class="pill-bar" id="quadFilters">
+            <button class="pill active" data-cat="all">全部 (15)</button>
+            <button class="pill" data-cat="commercial">商业主流 CLI / IDE</button>
+            <button class="pill" data-cat="oss">开源内核与社区工厂</button>
+            <button class="pill" data-cat="china">中国 / 亚洲前沿生态</button>
+            <button class="pill" data-cat="native">模型原生协同</button>
+          </div>
+          <span style="font-size:12px; color:var(--muted);">气泡大小 = 生态/集群最大典型并发尺度</span>
+        </div>
+
+        <div class="grid-asymm" style="flex:1; align-items:stretch;">
+          <div class="chart-box" style="display:flex; align-items:center;">
+            <svg id="quadrantSvg" class="viz" viewBox="0 0 700 440" role="img" aria-label="Agent Harness 编队定位散点图"></svg>
+          </div>
+          <div class="card" id="quadInspector" style="display:flex; flex-direction:column; gap:12px; justify-content:space-between;">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: 7 BENCHMARK HARNESS DEEP DIVES ==================== -->
+    <section class="slide" data-title="七大标杆 Harness 机制拆解">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 02 · ARCHITECTURE DEEP DIVE</div>
+            <h2 class="slide-title">七大标杆 Agent Harness 编队协同架构精解</h2>
+            <p class="slide-subtitle">切换标签页查看每个系统的架构拓扑图与核心工程原语</p>
+          </div>
+          <span class="slide-num-badge mono">04 / 12</span>
+        </div>
+
+        <div class="pill-bar" id="harnessTabs"></div>
+
+        <div class="grid-asymm-rev" style="flex:1; align-items:stretch;">
+          <div class="chart-box" style="display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:8px;" id="harnessDiagramTitle">架构拓扑示意</div>
+            <svg id="harnessDiagramSvg" class="viz" viewBox="0 0 520 340"></svg>
+          </div>
+          <div class="card" id="harnessDetailPanel" style="display:flex; flex-direction:column; gap:12px;">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: FILTERABLE 15+ MATRIX ==================== -->
+    <section class="slide" data-title="15+ Harness 全景对比矩阵">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 02 · COMPARATIVE MATRIX</div>
+            <h2 class="slide-title">15+ 主流与补充生态 Harness 横向能力矩阵</h2>
+            <p class="slide-subtitle">支持关键词检索与特性标签筛选，全面覆盖商业平台、社区工厂与国内开源方案</p>
+          </div>
+          <span class="slide-num-badge mono">05 / 12</span>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+          <input type="text" id="matrixSearch" class="search-input" placeholder="搜索名称、拓扑、Worktree、Cordis..." />
+          <div class="pill-bar" id="matrixTags">
+            <button class="pill active" data-tag="all">全部系统</button>
+            <button class="pill" data-tag="worktree">Git Worktree 隔离</button>
+            <button class="pill" data-tag="singlewrite">多读单写安全</button>
+            <button class="pill" data-tag="codedag">代码 DAG / 脚本</button>
+            <button class="pill" data-tag="board">看板 / 留言板控制</button>
+            <button class="pill" data-tag="oss">开源可定制</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="flex:1; max-height:460px; overflow-y:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Harness / 平台</th>
+                <th>主导拓扑</th>
+                <th>物理与写隔离</th>
+                <th>通信与状态机制</th>
+                <th>核心差异化亮点</th>
+              </tr>
+            </thead>
+            <tbody id="matrixBody"></tbody>
+          </table>
+        </div>
+        <div style="font-size:12px; color:var(--muted);" id="matrixCount"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: FRONTIER LAB SWARMS (LOG SCALE) ==================== -->
+    <section class="slide" data-title="前沿实验室内部大规模集群实战">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 03 · UNPRODUCTIZED LAB FLEETS</div>
+            <h2 class="slide-title">前沿实验室内部多智能体集群规模与“神谕定律”</h2>
+            <p class="slide-subtitle">从 5 终端个人多路复用到 10,000 并发数学证明群（对数尺度可视化，点击条形查看详情）</p>
+          </div>
+          <span class="slide-num-badge mono">06 / 12</span>
+        </div>
+
+        <div class="grid-asymm" style="flex:1; align-items:stretch;">
+          <div class="chart-box">
+            <div style="font-size:12.5px; font-weight:700; color:var(--muted); margin-bottom:6px;">
+              各实验室实战典型并发智能体数量（对数坐标 Log10）
+            </div>
+            <svg id="labScaleSvg" class="viz" viewBox="0 0 680 350"></svg>
+          </div>
+          <div class="card" id="labInspector" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="callout success">
+          <strong>核心规律 · 神谕定律（The Oracle Law）：</strong> 纵览所有突破十级、百级乃至万级规模的集群实战，真正的天花板从来不是“能否多开 100 个 LLM 进程”，而是<strong>是否存在低成本、确定性的自动验证神谕（Lean 证明器 / GCC 差分测试 / 架构 Linter / 程序化评测函数）</strong>。缺乏神谕的暴力并发只会指数级制造 AI Slop。
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: 3 DEEP LAB CASES ==================== -->
+    <section class="slide" data-title="三大现象级实验室实战解剖">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 03 · CASE STUDIES</div>
+            <h2 class="slide-title">深度解剖：万级数学集群 · 16 代理编译器 · Grok 原生辩论</h2>
+            <p class="slide-subtitle">切换案例，查看 OpenAI、Anthropic 与 xAI 的内部运行流水线与关键数字</p>
+          </div>
+          <span class="slide-num-badge mono">07 / 12</span>
+        </div>
+
+        <div class="pill-bar" id="caseTabs">
+          <button class="pill active" data-case="openai">① OpenAI 万级智能体证明 Navier-Stokes 变体 + 百万行零人工代码</button>
+          <button class="pill" data-case="anthropic">② Anthropic 员工多路复用 + 16 代理手写 Rust C 编译器</button>
+          <button class="pill" data-case="xai">③ xAI Grok 4.20 原生辩论集群 + DeepMind / Kimi PARL</button>
+        </div>
+
+        <div id="caseContainer" style="flex:1; display:flex; flex-direction:column; gap:14px;">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: 7 ENGINEERING PATTERNS ==================== -->
+    <section class="slide" data-title="七大工程协同原型拓扑">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 04 · ENGINEERING PATTERNS</div>
+            <h2 class="slide-title">七大主流工程协同原型拓扑与特性评估</h2>
+            <p class="slide-subtitle">选择任意模式，动态比对其结构拓扑、代表项目与四维工程指标</p>
+          </div>
+          <span class="slide-num-badge mono">08 / 12</span>
+        </div>
+
+        <div class="grid-asymm-rev" style="flex:1; align-items:stretch;">
+          <div style="display:flex; flex-direction:column; gap:8px;" id="patternList"></div>
+          <div class="card" style="display:flex; flex-direction:column; gap:14px;" id="patternDetail">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: GOOGLE/MIT SCALING LAWS & SIMULATOR ==================== -->
+    <section class="slide" data-title="科学边界 I：多智能体扩展定律">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 04 · SCIENTIFIC BOUNDARIES (GOOGLE & MIT)</div>
+            <h2 class="slide-title">什么时候不该用多智能体？《Towards a Science of Scaling Agent Systems》</h2>
+            <p class="slide-subtitle">定量揭示拓扑误差放大、任务结构分异与约 45% 单体能力饱和拐点</p>
+          </div>
+          <span class="slide-num-badge mono">09 / 12</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="chart-box">
+            <div style="font-size:13px; font-weight:700; margin-bottom:6px;">① 拓扑依赖的误差放大倍率（相对单智能体 1.0×）</div>
+            <svg id="errorAmpSvg" class="viz" viewBox="0 0 540 190"></svg>
+          </div>
+          <div class="chart-box">
+            <div style="font-size:13px; font-weight:700; margin-bottom:6px;">② 任务结构决定的多智能体相对收益（%）</div>
+            <svg id="taskGainSvg" class="viz" viewBox="0 0 540 190"></svg>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <strong style="font-size:14.5px;">③ 交互式能力饱和与收益模拟器（基于论文 β = −0.408 饱和规律）</strong>
+              <span style="font-size:12px; color:var(--muted); margin-left:6px;">拖动滑块测试你的任务场景是否适合多智能体</span>
+            </div>
+            <span id="simVerdictTag" class="tag tag-emerald">建议启用中心化多智能体</span>
+          </div>
+
+          <div class="grid-3" style="align-items:center;">
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:4px;">
+                <span style="color:var(--muted)">单智能体基线准确率</span>
+                <strong class="mono" id="simAccVal">35%</strong>
+              </div>
+              <input type="range" id="simAcc" min="10" max="90" value="35" />
+              <div style="font-size:12px; color:var(--muted)">论文饱和拐点 ≈ 45%</div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:4px;">
+                <span style="color:var(--muted)">任务可并行拆解度</span>
+                <strong class="mono" id="simParVal">75%</strong>
+              </div>
+              <input type="range" id="simPar" min="0" max="100" value="75" />
+              <div style="font-size:12px; color:var(--muted)">0%=强串行规划 · 100%=无耦合并行</div>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:12px 14px;">
+              <div style="font-size:12px; color:var(--muted)">估算中心化多智能体相对净增益</div>
+              <div class="kpi-value mono" id="simGainVal" style="font-size:24px;">+38.4%</div>
+              <div style="font-size:12px; color:var(--text-secondary)" id="simAdvice"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: UC BERKELEY MAST & PROTOCOLS ==================== -->
+    <section class="slide" data-title="科学边界 II：MAST 失败分类学与协议栈">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 04 · FAILURE TAXONOMY (UC BERKELEY MAST)</div>
+            <h2 class="slide-title">多智能体为何失败？14 类失败模式解剖与 MCP × A2A 协议栈</h2>
+            <p class="slide-subtitle">分析 7 大开源框架 1,600+ 轨迹（失败率 41%–86.7%）；点击饼图扇区查看细分失败模式</p>
+          </div>
+          <span class="slide-num-badge mono">10 / 12</span>
+        </div>
+
+        <div class="grid-asymm-rev" style="flex:1; align-items:stretch;">
+          <div class="chart-box" style="display:flex; flex-direction:column; align-items:center; justify-content:center;">
+            <svg id="mastDonutSvg" class="viz" viewBox="0 0 360 280" style="max-width:360px;"></svg>
+            <div class="pill-bar" id="mastCatButtons" style="justify-content:center; margin-top:6px;"></div>
+          </div>
+          <div class="card" id="mastDetailPanel" style="display:flex; flex-direction:column; gap:10px;">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card" style="padding:12px 16px;">
+            <div style="font-size:12.5px; font-weight:700; color:var(--cyan); margin-bottom:4px;">SWE 学术基准清醒剂（Agentless vs Search vs Role-Play）</div>
+            <div style="font-size:12.5px; color:var(--text-secondary);">
+              <strong>Agentless</strong>（确定性三阶段管道，&lt;$1 成本）击败早期繁复多代理；<strong>SWE-Search</strong>（MCTS 树搜索）转向测试时扩展；<strong>MetaGPT / Magentic-One</strong> 在跨领域多工具任务占优，但单仓修补常败于通信内耗。
+            </div>
+          </div>
+          <div class="card" style="padding:12px 16px;">
+            <div style="font-size:12.5px; font-weight:700; color:var(--emerald); margin-bottom:4px;">纵横互操作协议栈：MCP × A2A</div>
+            <div style="font-size:12.5px; color:var(--text-secondary);">
+              <strong>纵向 MCP</strong>（Anthropic）：标准化 Agent ↔ 工具/数据源连接；<strong>横向 A2A</strong>（Google 发起、移交 Linux 基金会 AAIF）：通过 <code style="font-size:11.5px;">/.well-known/agent.json</code> 名片与 JSON-RPC/SSE/gRPC 实现跨框架代理协作。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: INTERACTIVE DECISION MATRIX ==================== -->
+    <section class="slide" data-title="交互式工程选型决策器">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 05 · ARCHITECTURE RECOMMENDER</div>
+            <h2 class="slide-title">互动选型决策器：你的工程场景该用哪种编队模式？</h2>
+            <p class="slide-subtitle">调整左侧四项场景参数，实时生成推荐编队架构、工具栈组合与避坑红线</p>
+          </div>
+          <span class="slide-num-badge mono">11 / 12</span>
+        </div>
+
+        <div class="grid-asymm-rev" style="flex:1; align-items:stretch;">
+          <div class="card" style="display:flex; flex-direction:column; gap:16px;">
+            <div>
+              <div style="font-size:12.5px; font-weight:700; color:var(--muted); margin-bottom:6px;">1. 任务耦合度与并行性</div>
+              <div class="pill-bar" data-group="coupling">
+                <button class="pill active" data-val="serial">强串行 / 架构强耦合</button>
+                <button class="pill" data-val="modular">中等模块化</button>
+                <button class="pill" data-val="parallel">高度可并行 / 批量同构</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:12.5px; font-weight:700; color:var(--muted); margin-bottom:6px;">2. 确定性验证神谕（Oracle）强度</div>
+              <div class="pill-bar" data-group="oracle">
+                <button class="pill" data-val="weak">弱（主观审美 / 模糊需求）</button>
+                <button class="pill active" data-val="medium">中（单测 / CI / Linter）</button>
+                <button class="pill" data-val="strong">强（编译器 / Lean / 差分评测）</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:12.5px; font-weight:700; color:var(--muted); margin-bottom:6px;">3. 任务周期与交付形态</div>
+              <div class="pill-bar" data-group="horizon">
+                <button class="pill active" data-val="short">单任务快速迭代</button>
+                <button class="pill" data-val="long">跨小时绿地构建</button>
+                <button class="pill" data-val="factory">持续 Backlog / 跨周超大型工程</button>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:12.5px; font-weight:700; color:var(--muted); margin-bottom:6px;">4. 团队偏好与算力策略</div>
+              <div class="pill-bar" data-group="budget">
+                <button class="pill" data-val="lean">极简透明 / 低成本优先</button>
+                <button class="pill active" data-val="balanced">生产力均衡</button>
+                <button class="pill" data-val="max">极限吞吐 / 科研冲顶</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="recommenderOutput" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px; border-color:var(--primary);">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12: 2027+ FIVE TRENDS ==================== -->
+    <section class="slide" data-title="2027+ 五大演进趋势与总结">
+      <div class="slide-shell">
+        <div class="slide-header">
+          <div>
+            <div class="slide-kicker">PART 05 · OUTLOOK 2027+</div>
+            <h2 class="slide-title">面向 2027+ 的五大核心演进趋势</h2>
+            <p class="slide-subtitle">从“外挂脚手架堆叠”走向“模型内生协同 + 机械化验证经济 + 异步控制平面”</p>
+          </div>
+          <span class="slide-num-badge mono">12 / 12</span>
+        </div>
+
+        <div class="grid-3" style="flex:1;">
+          <div class="card" style="border-top:3px solid var(--primary)">
+            <span class="tag tag-primary">趋势 01 · Harness Thinning</span>
+            <h3 style="margin:10px 0 6px; font-size:16px;">协同智能向模型权重下沉</h3>
+            <p style="font-size:13px; color:var(--text-secondary); margin:0;">
+              Kimi PARL、Grok 4.20 MoE 原生辩论与 Deep Think 正把拆解与并行反思内化进模型本身；外部 Harness 将瘦身为<strong>沙盒隔离、持久化账本与权限审计内核</strong>。
+            </p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--cyan)">
+            <span class="tag tag-cyan">趋势 02 · Environment-First</span>
+            <h3 style="margin:10px 0 6px; font-size:16px;">Harness Engineering 取代 Prompt 调优</h3>
+            <p style="font-size:13px; color:var(--text-secondary); margin:0;">
+              软件架构师的新壁垒在于将仓库改造为“智能体友好环境”——百行索引式 <code>AGENTS.md</code>、密封极速测试、自定义架构 Linter 与后台熵减垃圾回收代理。
+            </p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--emerald)">
+            <span class="tag tag-emerald">趋势 03 · Verifier Economy</span>
+            <h3 style="margin:10px 0 6px; font-size:16px;">验证器经济决定集群规模上限</h3>
+            <p style="font-size:13px; color:var(--text-secondary); margin:0;">
+              Prefix Cache 99% 命中与 MoE 架构令代码生成边际成本趋零，<strong>低成本可机检验证（类型系统、形式化规约、差分神谕、E2E 浏览器）</strong>成为百倍杠杆的唯一稀缺品。
+            </p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--amber)">
+            <span class="tag tag-amber">趋势 04 · Async Control Plane</span>
+            <h3 style="margin:10px 0 6px; font-size:16px;">交互全面跃迁至异步控制平面</h3>
+            <p style="font-size:13px; color:var(--text-secondary); margin:0;">
+              工程师工作流完成 <code>补全 → 对话窗 → 多终端 Multiplexing → 看板/Mission Control</code> 四级跳；核心效能指标变为<strong>人类单位审阅注意力撬动的有效合并产出</strong>。
+            </p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--violet)">
+            <span class="tag tag-violet">趋势 05 · Heterogeneous Mesh</span>
+            <h3 style="margin:10px 0 6px; font-size:16px;">MCP + A2A 驱动跨厂商异构混编</h3>
+            <p style="font-size:13px; color:var(--text-secondary); margin:0;">
+              单一模型与 Harness 难以通吃全流程；通过 MCP 连接工具、A2A 连接异构代理（如 DSH 跨调 Claude Code/Codex、GitHub Mission Control 统管多方）将成为企业标配。
+            </p>
+          </div>
+          <div class="card" style="background:linear-gradient(135deg, var(--primary-soft), var(--cyan-soft)); display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <span class="tag tag-primary">FINAL TAKEAWAY</span>
+              <h3 style="margin:10px 0 6px; font-size:16px;">一句话总结</h3>
+              <p style="font-size:13.5px; font-weight:600; color:var(--text); margin:0;">
+                不要为了“看起来像团队”而堆砌多智能体；先建强隔离环境与确定性验证神谕，再按任务并行度选择最轻量的协同原语。
+              </p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;">
+              <button class="btn active" onclick="goSlide(0)">↺ 回到封面</button>
+              <button class="btn" onclick="openRefsModal()">📚 查看完整参考文献</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Floating Slide Controls -->
+  <nav class="hud-bottom" aria-label="幻灯片导航">
+    <button class="btn" id="btnPrev" style="border-radius:999px;">← 上一页</button>
+    <div class="nav-dots" id="navDots"></div>
+    <span class="nav-counter mono" id="navCounter">1 / 12</span>
+    <button class="btn" id="btnNext" style="border-radius:999px;">下一页 →</button>
+  </nav>
+
+  <!-- Slide Grid Overview Modal -->
+  <div class="modal-backdrop" id="overviewModal">
+    <div class="modal-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <strong style="font-size:18px;">幻灯片目录总览（共 12 页）</strong>
+        <button class="btn" onclick="closeModals()">✕ 关闭 (Esc)</button>
+      </div>
+      <div class="grid-3" id="overviewGrid"></div>
+    </div>
+  </div>
+
+  <!-- References Modal -->
+  <div class="modal-backdrop" id="refsModal">
+    <div class="modal-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <strong style="font-size:18px;">参考文献与一手资料索引</strong>
+        <button class="btn" onclick="closeModals()">✕ 关闭 (Esc)</button>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <strong style="color:var(--cyan);">一、主流 Harness 与工程实践</strong>
+          <ul class="list-clean" style="font-size:12.5px;">
+            <li><strong>Anthropic Engineering (2024–2026)</strong>：<em>Building Effective Agents</em>；<em>How we built our multi-agent research system</em> (2025.06)；<em>Effective harnesses for long-running agents</em> (2025.11)；<em>How AI is transforming work at Anthropic</em>；Nicholas Carlini, 16 并行代理编写 Rust C 编译器 (2026)；Claude Code 文档。</li>
+            <li><strong>OpenAI (2025–2026)</strong>：Ryan Lopopolo 等, <em>Harness engineering: leveraging Codex in an agent-first world</em> (2026)；<em>Symphony</em> (<code>SPEC.md</code> &amp; Elixir/BEAM)；Codex App &amp; Agents SDK；Erdős 单位距离猜想推翻 (2026.05)；<em>On the Navier–Stokes Millennium Prize Problem</em> (2026.09)。</li>
+            <li><strong>Google &amp; DeepMind (2025–2026)</strong>：Google Antigravity 文档（Subagents、<code>run_workflow</code>、<code>/swarm</code>、<code>/teamwork</code>、<code>/boost</code>、GKE Substrate）；<em>AlphaEvolve</em>；<em>Aletheia</em> &amp; <em>Gemini Deep Think</em>；<em>Agent2Agent (A2A)</em>（Linux Foundation AAIF）；<em>Passerine</em> &amp; Cider/FlowAgent。</li>
+            <li><strong>Cursor &amp; Cognition</strong>：Cursor <em>Scaling Long-Running Autonomous Coding</em> (2026) &amp; Cursor 3.0；Walden Yan, <em>Don't Build Multi-Agents</em> (2025.06) &amp; Cognition, <em>Multi-Agents: What's Actually Working</em> (2026.04)。</li>
+            <li><strong>DeepSeek, xAI &amp; 开源生态</strong>：DeepSeek Harness (<code>@deepseek-ai/dsh</code> / Cordis) &amp; DeepSeekMath-V2；xAI Grok 4.20 / Heavy；Mario Zechner <em>Pi</em> &amp; OpenClaw；Geoffrey Huntley <em>Ralph Wiggum Loop</em>；Steve Yegge <em>Gas Town</em>；GitHub Mission Control；ByteDance Trae Agent；Alibaba Qwen Code；Moonshot Kimi K2.5 (PARL)；Sourcegraph Amp；Factory Missions；AWS Kiro；Roo Code；OpenHands。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <strong style="color:var(--emerald);">二、核心学术论文</strong>
+          <ul class="list-clean" style="font-size:12.5px;">
+            <li><strong>Google Research, Google DeepMind &amp; MIT</strong>：<em>Towards a Science of Scaling Agent Systems</em>（多智能体扩展定律：17.2× vs 4.4× 拓扑误差放大、~45% 能力饱和拐点 β = −0.408、并行 +80.9% vs 串行 −39%～−70%）。</li>
+            <li><strong>UC Berkeley (Mert Cemri, Matei Zaharia, Ion Stoica 等)</strong>：<em>Why Do Multi-Agent LLM Systems Fail?</em>（MAST 失败分类学：7 大主流框架 1,600+ 轨迹、41%–86.7% 失败率与 3 大类 14 种模式）。</li>
+            <li><strong>Xia 等 (2024)</strong>：<em>Agentless: Demystifying LLM-based Software Engineering Agents</em>（确定性三阶段管道，&lt;$1 成本行业基线）。</li>
+            <li><strong>SWE-Search (2024)</strong>：<em>Enhancing Software Agents with Monte Carlo Tree Search and Iterative Refinement</em>。</li>
+            <li><strong>Microsoft Research</strong>：<em>Magentic-One: A Generalist Multi-Agent System for Solving Complex Tasks</em>；<strong>Hong 等</strong>：<em>MetaGPT</em>；<em>HyperAgent</em>。</li>
+          </ul>
+          <div class="callout warn" style="margin-top:12px; font-size:12px;">
+            <strong>方法说明：</strong> 本演示文稿为 <code>Multi-Agent-Harness-Orchestration-Report.md</code> 的交互可视化导出版本，所有数据均忠实对应报告正文并标注学界持续核查项（如 OpenAI Navier-Stokes 变体的优先权与前提条件社区审查）。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       DATA STORE (Verified from Multi-Agent-Harness-Orchestration-Report.md)
+       ========================================================================= */
+    const THESES = [
+      {
+        title: "1. 架构双向分化",
+        badge: "重型控制面 vs 极致极简",
+        color: "var(--primary)",
+        body: "一端向 OS 级控制平面演进（OpenAI Symphony、Antigravity 五级原语、DeepSeek Cordis 微内核、Claude Code Agent Teams、GitHub Mission Control）；另一端向极致极简与外部文件态回归（Pi 仅 4 工具、Ralph Wiggum Loop 硬重置上下文根除腐烂）。"
+      },
+      {
+        title: "2. 扁平证伪，多读单写胜出",
+        badge: "软件工程底线",
+        color: "var(--cyan)",
+        body: "Cursor 百万行浏览器实验证实扁平对等加锁导致 20 代理吞吐坍塌至 2–3 个，必须升级为 Planner → Sub-planner → Worker → Judge；Cognition（Devin）与 Qwen Code 进一步收敛出“分布式只读探索 + 单线程隔离写入 + 无共享上下文独立审查”范式。"
+      },
+      {
+        title: "3. 神谕定律决定集群上限",
+        badge: "The Oracle Law",
+        color: "var(--emerald)",
+        body: "OpenAI 10,000 智能体（Lean）、Anthropic 16 代理 C 编译器（GCC 差分神谕）、DeepMind AlphaEvolve（程序化评测器）与 OpenAI 百万行零人工代码（机械 Linter + 密封 CI）证明：凡能跨越百级/万级并行的系统，必然拥有低成本、高可信度的自动验证神谕。"
+      },
+      {
+        title: "4. 存在严苛定量科学边界",
+        badge: "反直觉实证规律",
+        color: "var(--amber)",
+        body: "Google/MIT 研究揭示：无监督独立多代理将错误放大 17.2×（中心化验证压至 4.4×）；当单体基线准确率超 ~45% 时多代理转向负收益（β = −0.408）；并行任务最高获 +80.9%，串行规划反降 39%–70%。UC Berkeley MAST 亦显示开源框架 41%–86.7% 失败源于架构与验证缺失。"
+      },
+      {
+        title: "5. 协同能力向模型权重下沉",
+        badge: "Model-Native Swarm",
+        color: "var(--violet)",
+        body: "xAI Grok 4.20（共享 MoE 主干内嵌 4–16 角色辩论，成本仅 1.5×–2.5×）、Google Gemini Deep Think（推理时原生并行）与 Moonshot Kimi K2.5（PARL 并行智能体强化学习，动态拉起百级子代理）标志着协同正从外挂框架沉入基座模型。"
+      }
+    ];
+
+    const DIMENSIONS = [
+      {
+        name: "1. 控制拓扑",
+        levels: [
+          { tag: "L1 串行接力", desc: "Handoffs 交棒或 Ralph 单循环接力", ex: "Agents SDK Handoffs · Ralph Loop" },
+          { tag: "L2 轴辐主从", desc: "中心主控派生只读/隔离 Subagents，兄弟不互通", ex: "Claude Subagents · Devin · Roo Boomerang" },
+          { tag: "L3 分层树/工厂", desc: "Planner → Sub-planner → Worker → Judge 或看板控制面", ex: "Cursor 百万行 · Symphony · Gas Town" },
+          { tag: "L4 黑板/蜂群/原生", desc: "共享留言板按需唤醒、跨群异花授粉或 MoE 内生辩论", ex: "Antigravity /swarm · OpenAI 10k · Grok 4.20" }
+        ]
+      },
+      {
+        name: "2. 上下文共享",
+        levels: [
+          { tag: "完全隔离/无共享", desc: "刻意剥离上游历史消除确认偏误", ex: "Devin Review · 独立 Auditor" },
+          { tag: "摘要回传压缩", desc: "“搜索即压缩”，子代理消化噪音仅回传精炼结论", ex: "Claude Explore · Anthropic Research" },
+          { tag: "轨迹分叉继承", desc: "克隆父会话完整上下文与文件态向多方向探索", ex: "DeepSeek subagent_fork · Pi 树状会话" },
+          { tag: "外部文件态持久化", desc: "销毁对话 RAM，仅靠 Git/JSON/Beads 跨班次接力", ex: "Ralph Loop · Anthropic Initializer · Gas Town" }
+        ]
+      },
+      {
+        name: "3. 物理隔离",
+        levels: [
+          { tag: "进程内上下文隔离", desc: "共享运行时，靠逻辑窗口与只读工具裁剪防冲突", ex: "Claude In-Process · Antigravity research" },
+          { tag: "Git Worktrees", desc: "独立检出目录与分支共享 .git，当前编码并发标配", ex: "Claude --worktree · Codex · Cursor · Qwen" },
+          { tag: "容器与 OS 沙盒", desc: "Docker / Bubblewrap / Landlock 强隔离系统调用", ex: "Carlini C 编译器 · DeepSeek dsh · Amp Orbs" },
+          { tag: "云端 VM / K8s 集群", desc: "独立云虚拟机或高密度容器编排安全运行长程任务", ex: "Google Jules · GKE Agent Substrate · Manus" }
+        ]
+      },
+      {
+        name: "4. 验证闭环",
+        levels: [
+          { tag: "人类异步审批", desc: "通知唤醒人工决策或 PR 最终把关", ex: "Boris Multiplexing · GitHub Mission Control" },
+          { tag: "对抗 LLM 裁判", desc: "反对派/Critic/Judge 交叉质询破除单一盲区", ex: "Grok Lucas · Antigravity /teamwork · Devin Review" },
+          { tag: "机械 CI / Linter", desc: "架构规则编码为自动报错与端到端浏览器测试", ex: "OpenAI Harness Eng. · Anthropic Puppeteer" },
+          { tag: "确定性神谕 Oracle", desc: "形式化定理证明器、参考编译器或程序化数学评分", ex: "Lean (Navier-Stokes) · GCC · AlphaEvolve" }
+        ]
+      },
+      {
+        name: "5. 协同层次",
+        levels: [
+          { tag: "极简外部 DIY", desc: "零预设编队，通过 tmux / RPC / 自写扩展掌控", ex: "Pi (pi-coding-agent) · Ralph Bash 脚本" },
+          { tag: "代码化工作流", desc: "用 Python / JS 编写确定性 DAG、并行与预算熔断", ex: "Antigravity run_workflow · DeepSeek workflow" },
+          { tag: "平台控制平面", desc: "原生内置 Teams、Worktree 批处理与看板调度", ex: "Claude Code · Symphony · GitHub Agent HQ" },
+          { tag: "推理与 RL 原生", desc: "编队辩论与大规模并行委派直接内化至模型权重", ex: "Grok 4.20 · Gemini Deep Think · Kimi K2.5 PARL" }
+        ]
+      }
+    ];
+
+    // Quadrant Data (x: 0-100 orchestration complexity/native integration, y: 0-100 parallel scale/isolation)
+    const HARNESSES_QUAD = [
+      { id:"pi", name:"Pi / OpenClaw", cat:"oss", x:11, y:18, r:11, lp:"right", topo:"DIY 无预设（4 工具核 + TS 自扩展）", iso:"外部 tmux / 自定义沙盒", comm:"树状会话、极致透明零隐藏提示词", highlight:"仅保留 read/write/edit/bash；LLM 可自我编写并持久化 TS 扩展；OpenClaw 底层引擎。", scale:"个人极客可控定制" },
+      { id:"roo", name:"Roo Code", cat:"oss", x:28, y:27, r:10, lp:"right", topo:"Boomerang 回旋镖父挂起子执行", iso:"IDE 单工作区隔离上下文", comm:"Orchestrator 派发 Architect/Code/Debug 摘要回弹", highlight:"轻量直观的 IDE 级任务拆解与上下文保洁模式。", scale:"中小项目 IDE 协作" },
+      { id:"devin", name:"Devin (Cognition)", cat:"commercial", x:31, y:45, r:14, lp:"left", topo:"多读单写 + 独立无上下文审查", iso:"云端隔离容器 / Worktree", comm:"统一单线程 Context Engineering；Review 刻意隔离", highlight:"2025 警示碎片化 → 2026 修正为“分布式智能 + 单线程写入”；Devin Review 反偏误 + Smart Friend 外援。", scale:"高一致性端到端交付" },
+      { id:"amp", name:"Sourcegraph Amp", cat:"commercial", x:44, y:53, r:11, lp:"left", topo:"独立 Harness + Oracle 深度二审", iso:"Orbs 沙盒执行环境", comm:"主循环 + MCP + 高智商专家按需复核", highlight:"脱离传统补全定位，内置 Oracle 二审专家解决关键决策卡点。", scale:"生产级端到端开发" },
+      { id:"kiro", name:"AWS Kiro", cat:"commercial", x:46, y:33, r:11, lp:"right", topo:"规范驱动 Spec-Driven + 事件 Hooks", iso:"IDE 工作区 + 后台触发器", comm:"requirements → design → tasks.md 产物接力", highlight:"强制先出需求与架构文档再编码，文件保存自动触发后台测试/文档 Hook。", scale:"从原型迈向生产工程" },
+      { id:"trae", name:"ByteDance Trae", cat:"china", x:58, y:44, r:13, lp:"right", topo:"测试时扩展集成搜索流水线", iso:"沙盒回归测试环境", comm:"多模型生成 → 剪枝 → 回归验证 → 投票选择", highlight:"把代码修复建模为 Test-Time Scaling 最优解搜索，兼容 7+ 模型后端。", scale:"高精度 Issue 修复" },
+      { id:"qwen", name:"Qwen Code", cat:"china", x:52, y:64, r:13, lp:"left", topo:"Leader-Worker（多读单写 Team）", iso:"单一指定 Writer 绑定 Worktree", comm:"共享任务列表 + 消息循环 + Agent View", highlight:"/coordinate 原生约束多路只读探索与唯一写者，兼顾并发与代码安全。", scale:"中大型仓安全并行" },
+      { id:"gastown", name:"Gas Town", cat:"oss", x:50, y:87, r:14, lp:"left", topo:"软件工厂（Mayor → Polecats/Rigs）", iso:"Git Worktrees", comm:"Git 支撑的 Beads 持久化账本 + 代理邮箱", highlight:"专为同时操控 20–30 个异构代理设计，防马戏团混乱与崩溃失忆。", scale:"20–30 异构单人舰队" },
+      { id:"github", name:"GitHub Mission Ctrl", cat:"commercial", x:67, y:56, r:15, lp:"right", topo:"跨厂商多代理中央调度枢纽", iso:"GitHub Actions / PR 分支", comm:"原生 Issue/PR + 实时日志 + agents.md", highlight:"统一纳管 Copilot/Claude/Codex/Gemini 等多厂商代理，支持运行中实时纠偏。", scale:"企业多团队治理" },
+      { id:"claude", name:"Claude Code", cat:"commercial", x:64, y:72, r:17, lp:"left", topo:"Subagents 轴辐 + /batch + Agent Teams", iso:"--worktree / tmux & iTerm2", comm:"摘要回传；Teams 用 JSON Inbox + 共享任务图", highlight:"三阶渐进式编队；/batch 一次拆解 5–30 隔离 Worktree 子任务；支持进程内与分屏双后端。", scale:"5–30 并发模块开发" },
+      { id:"cursor", name:"Cursor 3.0", cat:"commercial", x:72, y:81, r:16, lp:"left", topo:"Planner → Sub-planner → Worker → Judge", iso:"Git Worktrees + 云端沙盒", comm:"隔离窗口 + Agents Window 本地/云端接力", highlight:"百万行浏览器实验证伪扁平加锁，确立分层树架构；/multitask 异步并发。", scale:"个人深度至百级长程实验" },
+      { id:"codex", name:"Codex & Symphony", cat:"commercial", x:70, y:93, r:17, lp:"left", topo:"受控 Subagents + 看板控制平面", iso:"$CODEX_HOME/worktrees / 独立沙盒", comm:"Handoffs vs Agent.as_tool()；Ticket 驱动", highlight:"Elixir/BEAM 监督树监听 Linear 看板，崩溃自动重启，OpenAI 内部 PR 落地最高提升 500%。", scale:"团队级大规模异步交付" },
+      { id:"dsh", name:"DeepSeek Harness", cat:"china", x:82, y:62, r:16, lp:"bottom", topo:"Cordis 全插件（Subagent/Fork/JS Workflow/Ralph）", iso:"三角色接缝热切 Bubblewrap/Landlock", comm:"Append-Only 事件溯源；subagent_fork 轨迹继承", highlight:"LIFO 可逆副作用零泄漏；可跨厂商调度 Claude Code/Codex；97–99.6% Prefix Cache 极致降本。", scale:"低成本高并发长程循环" },
+      { id:"antigravity", name:"Google Antigravity", cat:"commercial", x:88, y:78, r:17, lp:"bottom", topo:"五级梯度（Subagent/Boost/DAG/Swarm/Teamwork）", iso:"inherit/share/branch + GKE Substrate", comm:"留言板 @mention；Python run_workflow 强 Schema", highlight:"休眠节点零 Token 消耗；with_budget 硬熔断；Orchestrator 异构模型配对。", scale:"单点调研至跨天大型编队" },
+      { id:"native", name:"Grok 4.20 / Kimi K2.5", cat:"native", x:93, y:93, r:17, lp:"bottom-end", topo:"模型原生辩论 / PARL 动态百级蜂群", iso:"共享 MoE 推理主干 / 并行工具沙盒", comm:"推理内生跨角色辩论；RL 自主习得动态委派", highlight:"Grok 4.20 4–16 角色仅 1.5–2.5× 成本；Kimi K2.5 PARL 无需硬编码拉起百级子代理。", scale:"16–100+ 原生并发" }
+    ];
+
+    const CAT_COLORS = {
+      commercial: "var(--primary)",
+      oss: "var(--emerald)",
+      china: "var(--cyan)",
+      native: "var(--violet)"
+    };
+    const CAT_LABELS = {
+      commercial: "商业主流 CLI / IDE",
+      oss: "开源内核 / 工厂",
+      china: "中国前沿生态",
+      native: "模型原生协同"
+    };
+
+    const HARNESS_DEEP = [
+      {
+        id: "claude",
+        name: "Claude Code",
+        org: "Anthropic",
+        tagline: "三阶渐进式编队：Subagents → Worktree /batch → Agent Teams",
+        badges: ["Hub-and-Spoke", "Git Worktrees", "JSON Inbox", "tmux / In-Process"],
+        points: [
+          "<strong>L1 Subagents（轴辐委托）</strong>：主会话通过 <code>Task</code> 派生只读 <code>Explore</code>、<code>Plan</code> 或 <code>.claude/agents/</code> 自定义角色，兄弟不直接通信，仅回传精炼摘要防上下文污染。",
+          "<strong>L2 Worktree 与 /batch 批处理</strong>：<code>--worktree</code> 提供物理目录与分支隔离；<code>/batch</code> 自动把大重构拆解为 5–30 个隔离 Worktree 子任务并发测试与合入。",
+          "<strong>L3 Agent Teams（实验性蜂群）</strong>：通过 <code>CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1</code> 启用 Team Lead + Teammates，基于 <code>.claude/teams/</code> JSON 收件箱与 <code>~/.claude/tasks/</code> 依赖图协作。"
+        ],
+        diagram: `
+          <rect x="190" y="16" width="140" height="44" rx="10" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.6"/>
+          <text x="260" y="42" text-anchor="middle" class="svg-label">Team Lead / 主会话</text>
+          <line x1="260" y1="60" x2="95" y2="120" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <line x1="260" y1="60" x2="260" y2="120" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <line x1="260" y1="60" x2="425" y2="120" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <rect x="25" y="120" width="140" height="58" rx="10" fill="var(--card-subtle)" stroke="var(--cyan)" stroke-width="1.4"/>
+          <text x="95" y="144" text-anchor="middle" class="svg-label">Subagents (Task)</text>
+          <text x="95" y="164" text-anchor="middle" class="svg-muted">Explore / Plan 摘要回传</text>
+          <rect x="190" y="120" width="140" height="58" rx="10" fill="var(--card-subtle)" stroke="var(--emerald)" stroke-width="1.4"/>
+          <text x="260" y="144" text-anchor="middle" class="svg-label">/batch 并发分片</text>
+          <text x="260" y="164" text-anchor="middle" class="svg-muted">5–30 个独立 Worktree</text>
+          <rect x="355" y="120" width="140" height="58" rx="10" fill="var(--card-subtle)" stroke="var(--violet)" stroke-width="1.4"/>
+          <text x="425" y="144" text-anchor="middle" class="svg-label">Agent Teams</text>
+          <text x="425" y="164" text-anchor="middle" class="svg-muted">TeammateTool 对等协作</text>
+          <line x1="425" y1="178" x2="425" y2="232" stroke="var(--violet)" stroke-width="1.4" stroke-dasharray="4 3"/>
+          <rect x="65" y="232" width="390" height="72" rx="12" fill="var(--card-subtle)" stroke="var(--border-strong)"/>
+          <text x="260" y="258" text-anchor="middle" class="svg-label">共享持久化层与双运行后端</text>
+          <text x="260" y="280" text-anchor="middle" class="svg-muted">.claude/teams/ JSON Inbox · ~/.claude/tasks/ 依赖图 · In-Process / tmux</text>
+        `
+      },
+      {
+        id: "codex",
+        name: "Codex & Symphony",
+        org: "OpenAI",
+        tagline: "受控 Subagents + 二元 SDK 原语 + Elixir/BEAM 看板控制平面",
+        badges: ["Elixir/BEAM 监督树", "Linear 看板驱动", "Handoffs vs as_tool", "+500% PR 提效"],
+        points: [
+          "<strong>突破 3–5 会话注意力天花板</strong>：Codex App 利用 <code>$CODEX_HOME/worktrees</code> 隔离并发线程，并用 <code>agents.max_threads</code> / <code>max_depth</code> 严控子代理扇出成本。",
+          "<strong>Agents SDK 二元原语</strong>：<code>Handoffs</code> 移交完整对话与回复权（适合接力分诊）；<code>Agent.as_tool()</code> 保留主控权将专家作嵌套函数调用。",
+          "<strong>Symphony 开源控制平面</strong>：基于 Elixir/BEAM 容错监督树，直接将 Linear Ticket 映射为独立 Codex 工作空间，自动编码、盯 CI、崩溃重启并提 PR，内部团队 PR 产出最高飙升 <strong>500%</strong>。"
+        ],
+        diagram: `
+          <rect x="30" y="26" width="150" height="54" rx="10" fill="var(--amber-soft)" stroke="var(--amber)" stroke-width="1.5"/>
+          <text x="105" y="50" text-anchor="middle" class="svg-label">Issue Tracker (Linear)</text>
+          <text x="105" y="68" text-anchor="middle" class="svg-muted">每个 Ticket = 调度单元</text>
+          <line x1="180" y1="53" x2="235" y2="53" stroke="var(--primary)" stroke-width="2"/>
+          <rect x="235" y="20" width="255" height="66" rx="10" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.6"/>
+          <text x="362" y="46" text-anchor="middle" class="svg-label">Symphony (Elixir / BEAM 监督树)</text>
+          <text x="362" y="68" text-anchor="middle" class="svg-muted">SPEC.md · 隔离派发 · 崩溃自动重启</text>
+          <line x1="295" y1="86" x2="110" y2="145" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <line x1="362" y1="86" x2="260" y2="145" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <line x1="430" y1="86" x2="415" y2="145" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <rect x="35" y="145" width="145" height="62" rx="10" fill="var(--card-subtle)" stroke="var(--cyan)"/>
+          <text x="107" y="170" text-anchor="middle" class="svg-label">Codex Worktree #1</text>
+          <text x="107" y="190" text-anchor="middle" class="svg-muted">分支编码 + 密封测试</text>
+          <rect x="190" y="145" width="145" height="62" rx="10" fill="var(--card-subtle)" stroke="var(--cyan)"/>
+          <text x="262" y="170" text-anchor="middle" class="svg-label">Codex Worktree #2</text>
+          <text x="262" y="190" text-anchor="middle" class="svg-muted">受限 Subagents 辅助</text>
+          <rect x="345" y="145" width="145" height="62" rx="10" fill="var(--card-subtle)" stroke="var(--cyan)"/>
+          <text x="417" y="170" text-anchor="middle" class="svg-label">Codex Worktree #N</text>
+          <text x="417" y="190" text-anchor="middle" class="svg-muted">自动修 CI 与解冲突</text>
+          <rect x="95" y="246" width="330" height="58" rx="12" fill="var(--emerald-soft)" stroke="var(--emerald)"/>
+          <text x="260" y="272" text-anchor="middle" class="svg-label">Harness 工程化仓库 + 人类 PR 审阅</text>
+          <text x="260" y="292" text-anchor="middle" class="svg-muted">精简 AGENTS.md · ./test.sh · 自定义架构 Linter</text>
+        `
+      },
+      {
+        id: "antigravity",
+        name: "Google Antigravity",
+        org: "Google DeepMind",
+        tagline: "五级梯度光谱原语 + 确定性 Python DAG + 休眠零消耗留言板",
+        badges: ["L1–L5 梯度原语", "run_workflow 预算熔断", "/swarm 零休眠成本", "GKE Substrate"],
+        points: [
+          "<strong>按粒度选最轻原语</strong>：L1 轻量 Subagents（<code>research</code>/<code>browser</code>/自定义）→ L2 <code>/boost</code> 对抗优化 → L3 <code>run_workflow</code> Python 异步 DAG → L4 <code>/swarm</code> 共享留言板 → L5 <code>/teamwork</code> 跨天对抗团队（Sentinel/Critic/Challenger/Auditor）。",
+          "<strong>确定性代码编排</strong>：<code>run_workflow</code> 提供 <code>parallel</code>/<code>pipeline</code>/<code>phase</code>、强 JSON Schema <code>finish</code> 校验、<code>with_budget(max_tokens, max_agents, max_seconds)</code> 与 <code>trajectory()</code> 历史回溯。",
+          "<strong>零休眠成本与异构路由</strong>：<code>/swarm</code> 休眠成员零 Token 消耗，支持 <code>inherit/share/branch</code> 隔离；模型层原生支持 <strong>Orchestrator</strong>（强规划 + 快执行配对）与云端 GKE Agent Substrate。"
+        ],
+        diagram: `
+          <rect x="30" y="18" width="460" height="44" rx="10" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.5"/>
+          <text x="260" y="45" text-anchor="middle" class="svg-label">Agent Manager (Mission Control) · Orchestrator 异构模型路由</text>
+          <rect x="30" y="84" width="84" height="145" rx="10" fill="var(--card-subtle)" stroke="var(--cyan)"/>
+          <text x="72" y="110" text-anchor="middle" class="svg-label">L1</text>
+          <text x="72" y="135" text-anchor="middle" class="svg-muted">Subagent</text>
+          <text x="72" y="160" text-anchor="middle" class="svg-muted">1–4 并发</text>
+          <text x="72" y="185" text-anchor="middle" class="svg-muted">隔离调研</text>
+          <rect x="124" y="84" width="84" height="145" rx="10" fill="var(--card-subtle)" stroke="var(--emerald)"/>
+          <text x="166" y="110" text-anchor="middle" class="svg-label">L2</text>
+          <text x="166" y="135" text-anchor="middle" class="svg-muted">/boost</text>
+          <text x="166" y="160" text-anchor="middle" class="svg-muted">对抗挑刺</text>
+          <text x="166" y="185" text-anchor="middle" class="svg-muted">攻坚优化</text>
+          <rect x="218" y="84" width="84" height="145" rx="10" fill="var(--card-subtle)" stroke="var(--amber)"/>
+          <text x="260" y="110" text-anchor="middle" class="svg-label">L3</text>
+          <text x="260" y="135" text-anchor="middle" class="svg-muted">Workflow</text>
+          <text x="260" y="160" text-anchor="middle" class="svg-muted">Py DAG</text>
+          <text x="260" y="185" text-anchor="middle" class="svg-muted">预算熔断</text>
+          <rect x="312" y="84" width="84" height="145" rx="10" fill="var(--card-subtle)" stroke="var(--primary)"/>
+          <text x="354" y="110" text-anchor="middle" class="svg-label">L4</text>
+          <text x="354" y="135" text-anchor="middle" class="svg-muted">/swarm</text>
+          <text x="354" y="160" text-anchor="middle" class="svg-muted">留言板 @</text>
+          <text x="354" y="185" text-anchor="middle" class="svg-muted">休眠零耗</text>
+          <rect x="406" y="84" width="84" height="145" rx="10" fill="var(--card-subtle)" stroke="var(--violet)"/>
+          <text x="448" y="110" text-anchor="middle" class="svg-label">L5</text>
+          <text x="448" y="135" text-anchor="middle" class="svg-muted">/teamwork</text>
+          <text x="448" y="160" text-anchor="middle" class="svg-muted">跨天仿真</text>
+          <text x="448" y="185" text-anchor="middle" class="svg-muted">四角色审</text>
+          <rect x="30" y="252" width="460" height="58" rx="10" fill="var(--card-subtle)" stroke="var(--border-strong)"/>
+          <text x="260" y="276" text-anchor="middle" class="svg-label">工作区三级隔离 (inherit / share / branch)</text>
+          <text x="260" y="296" text-anchor="middle" class="svg-muted">本地沙盒 · Antigravity Python SDK · Cloud Run &amp; GKE Agent Substrate</text>
+        `
+      },
+      {
+        id: "pi",
+        name: "Pi (pi-coding-agent)",
+        org: "Mario Zechner / OpenClaw 内核",
+        tagline: "极致极简主义反叛：4 个工具最小核 + LLM 自我编写扩展",
+        badges: ["4 基础工具", "零隐藏提示词", "自修改 TS 扩展", "OpenClaw 内核"],
+        points: [
+          "<strong>对黑盒“宇宙飞船”的反叛</strong>：开箱仅暴露 <code>read</code>、<code>write</code>、<code>edit</code>、<code>bash</code> 四个原子工具，刻意剥离内置 Todo、臃肿 MCP 注入与硬编码 Subagent 层级，保证上下文 100% 透明。",
+          "<strong>清晰分层与自我进化</strong>：基于 TypeScript Monorepo（<code>pi-ai</code> / <code>pi-agent-core</code> / <code>pi-coding-agent</code>）与树状会话，支持 LLM 在运行中自行编写并持久化进程内 TypeScript 扩展（Pi Packages）。",
+          "<strong>DIY 多智能体编排</strong>：通过 SDK/RPC 模式、<code>tmux</code> 外部派发多实例或安装极简社区扩展，完全由开发者按需拼装编队，并作为爆火网关代理 <strong>OpenClaw</strong> 的底层执行内核。"
+        ],
+        diagram: `
+          <rect x="135" y="24" width="250" height="62" rx="12" fill="var(--emerald-soft)" stroke="var(--emerald)" stroke-width="1.6"/>
+          <text x="260" y="50" text-anchor="middle" class="svg-label">Pi 极简核心 (4 Atomic Tools)</text>
+          <text x="260" y="72" text-anchor="middle" class="svg-muted">read · write · edit · bash</text>
+          <line x1="260" y1="86" x2="100" y2="148" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <line x1="260" y1="86" x2="260" y2="148" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <line x1="260" y1="86" x2="420" y2="148" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <rect x="25" y="148" width="150" height="68" rx="10" fill="var(--card-subtle)" stroke="var(--cyan)"/>
+          <text x="100" y="176" text-anchor="middle" class="svg-label">tmux 外部派生</text>
+          <text x="100" y="198" text-anchor="middle" class="svg-muted">多实例透明并行监控</text>
+          <rect x="185" y="148" width="150" height="68" rx="10" fill="var(--card-subtle)" stroke="var(--primary)"/>
+          <text x="260" y="176" text-anchor="middle" class="svg-label">LLM 自写 TS 扩展</text>
+          <text x="260" y="198" text-anchor="middle" class="svg-muted">树状会话 + Pi Packages</text>
+          <rect x="345" y="148" width="150" height="68" rx="10" fill="var(--card-subtle)" stroke="var(--amber)"/>
+          <text x="420" y="176" text-anchor="middle" class="svg-label">SDK / RPC 模式</text>
+          <text x="420" y="198" text-anchor="middle" class="svg-muted">驱动 OpenClaw 等上层编排</text>
+          <rect x="70" y="250" width="380" height="54" rx="10" fill="var(--card-subtle)" stroke="var(--border-strong)"/>
+          <text x="260" y="282" text-anchor="middle" class="svg-label">“市面上有很多 Harness，但这一台 100% 属于你”</text>
+        `
+      },
+      {
+        id: "dsh",
+        name: "DeepSeek Harness (dsh)",
+        org: "DeepSeek (MIT 开源)",
+        tagline: "基于 Cordis 的操作系统级插件内核 + 97–99.6% 前缀缓存经济学",
+        badges: ["Cordis LIFO 可逆副作用", "subagent_fork 轨迹继承", "跨厂商调度", "99.6% Prefix Cache"],
+        points: [
+          "<strong>时空可组合微内核（Cordis）</strong>：无特权硬编码核心，主循环、沙盒、存储全插件化；<code>ctx.effect()</code> 卸载时按 <strong>LIFO 栈精确回滚</strong>杜绝僵尸进程，三角色接缝支持无缝热切换 Bubblewrap/Landlock 沙盒。",
+          "<strong>四位一体原生工具箱</strong>：<code>subagent</code>（洁净派生）+ <code>subagent_fork</code>（进程内继承父级完整历史轨迹分叉，且可跨栈调度 <code>subagent-claude-code</code>/<code>codex</code>）+ 模型自写 JS <code>workflow</code> + 内置 <code>ralph</code> 目标刷新循环。",
+          "<strong>事件溯源与极致成本</strong>：Append-Only 全程可回放可分叉日志，配合严格前缀缓存纪律达到 <strong>97%–99.6% Prefix Cache 命中率</strong>，大幅压低多代理循环费用。"
+        ],
+        diagram: `
+          <rect x="35" y="18" width="450" height="52" rx="10" fill="var(--cyan-soft)" stroke="var(--cyan)" stroke-width="1.6"/>
+          <text x="260" y="40" text-anchor="middle" class="svg-label">Cordis 元框架 · 一切皆插件 + LIFO 可逆副作用栈</text>
+          <text x="260" y="58" text-anchor="middle" class="svg-muted">Service Definition ↔ Provider (Bash / Bubblewrap) ↔ Consumer</text>
+          <rect x="35" y="96" width="104" height="92" rx="10" fill="var(--card-subtle)" stroke="var(--primary)"/>
+          <text x="87" y="128" text-anchor="middle" class="svg-label">subagent</text>
+          <text x="87" y="152" text-anchor="middle" class="svg-muted">洁净上下文</text>
+          <text x="87" y="172" text-anchor="middle" class="svg-muted">隔离派生</text>
+          <rect x="150" y="96" width="104" height="92" rx="10" fill="var(--card-subtle)" stroke="var(--emerald)"/>
+          <text x="202" y="128" text-anchor="middle" class="svg-label">subagent_fork</text>
+          <text x="202" y="152" text-anchor="middle" class="svg-muted">继承完整轨迹</text>
+          <text x="202" y="172" text-anchor="middle" class="svg-muted">跨调 Claude/Codex</text>
+          <rect x="265" y="96" width="104" height="92" rx="10" fill="var(--card-subtle)" stroke="var(--amber)"/>
+          <text x="317" y="128" text-anchor="middle" class="svg-label">workflow</text>
+          <text x="317" y="152" text-anchor="middle" class="svg-muted">模型自写 JS</text>
+          <text x="317" y="172" text-anchor="middle" class="svg-muted">Worker 隔离</text>
+          <rect x="380" y="96" width="105" height="92" rx="10" fill="var(--card-subtle)" stroke="var(--violet)"/>
+          <text x="432" y="128" text-anchor="middle" class="svg-label">ralph / Teams</text>
+          <text x="432" y="152" text-anchor="middle" class="svg-muted">目标恒定</text>
+          <text x="432" y="172" text-anchor="middle" class="svg-muted">每轮换新代理</text>
+          <rect x="35" y="216" width="450" height="84" rx="12" fill="var(--emerald-soft)" stroke="var(--emerald)"/>
+          <text x="260" y="246" text-anchor="middle" class="svg-label">Append-Only 事件溯源日志 + 97%–99.6% Prefix Cache 命中</text>
+          <text x="260" y="272" text-anchor="middle" class="svg-muted">全轨迹可回放 · 死胡同随时回退分叉 · 多代理 Token 经济学压至极低</text>
+        `
+      },
+      {
+        id: "cursor",
+        name: "Cursor 3.0",
+        org: "Anysphere",
+        tagline: "百万行浏览器实验证伪扁平加锁，确立分层 Planner–Worker–Judge",
+        badges: ["Planner-Worker-Judge", "100 万行实证", "/multitask", "Agents Window"],
+        points: [
+          "<strong>扁平对等的惨败教训</strong>：早期让 20 个对等代理通过共享文本+显式锁协调，因持锁过久与崩溃未释锁导致吞吐退化为 2–3 个；改用乐观并发后又因缺方向而逃避难题。",
+          "<strong>分层树状胜出</strong>：确立 <code>Planners → Sub-planners → Workers → Judges</code> 架构，Workers 在隔离环境专注编码互不聊天，成功在数周内用数百并发代理写出逾 <strong>100 万行、1,000+ 文件的 Web 浏览器引擎</strong>。",
+          "<strong>日常产品落地</strong>：Cursor 3.0 推出 <code>/multitask</code> 并行拆解、Agents Window（无缝将本地会话移交云端过夜）、专项 Subagents 与 Git Worktrees 隔离。"
+        ],
+        diagram: `
+          <rect x="165" y="18" width="190" height="46" rx="10" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.6"/>
+          <text x="260" y="46" text-anchor="middle" class="svg-label">Planners (顶层架构规划)</text>
+          <line x1="260" y1="64" x2="155" y2="104" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <line x1="260" y1="64" x2="365" y2="104" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <rect x="75" y="104" width="160" height="44" rx="10" fill="var(--card-subtle)" stroke="var(--cyan)"/>
+          <text x="155" y="131" text-anchor="middle" class="svg-label">Sub-Planner A</text>
+          <rect x="285" y="104" width="160" height="44" rx="10" fill="var(--card-subtle)" stroke="var(--cyan)"/>
+          <text x="365" y="131" text-anchor="middle" class="svg-label">Sub-Planner B</text>
+          <line x1="155" y1="148" x2="90" y2="188" stroke="var(--border-strong)"/>
+          <line x1="155" y1="148" x2="210" y2="188" stroke="var(--border-strong)"/>
+          <line x1="365" y1="148" x2="320" y2="188" stroke="var(--border-strong)"/>
+          <line x1="365" y1="148" x2="435" y2="188" stroke="var(--border-strong)"/>
+          <rect x="35" y="188" width="102" height="44" rx="8" fill="var(--card-subtle)" stroke="var(--emerald)"/>
+          <text x="86" y="214" text-anchor="middle" class="svg-muted">Worker 1</text>
+          <rect x="152" y="188" width="102" height="44" rx="8" fill="var(--card-subtle)" stroke="var(--emerald)"/>
+          <text x="203" y="214" text-anchor="middle" class="svg-muted">Worker 2</text>
+          <rect x="268" y="188" width="102" height="44" rx="8" fill="var(--card-subtle)" stroke="var(--emerald)"/>
+          <text x="319" y="214" text-anchor="middle" class="svg-muted">Worker 3</text>
+          <rect x="384" y="188" width="102" height="44" rx="8" fill="var(--card-subtle)" stroke="var(--emerald)"/>
+          <text x="435" y="214" text-anchor="middle" class="svg-muted">Worker N</text>
+          <rect x="100" y="260" width="320" height="48" rx="10" fill="var(--amber-soft)" stroke="var(--amber)"/>
+          <text x="260" y="289" text-anchor="middle" class="svg-label">Judges (周期完成度裁决与收敛控制)</text>
+        `
+      },
+      {
+        id: "devin",
+        name: "Devin (Cognition)",
+        org: "Cognition",
+        tagline: "清醒派的两次宣言：从拒绝碎片化到“分布式智能 + 单线程写入”",
+        badges: ["Context Engineering", "单线程写入", "无上下文 Review", "Smart Friend 外援"],
+        points: [
+          "<strong>2025.06《Don't Build Multi-Agents》</strong>：Walden Yan 以 Flappy Bird 多写者冲突反例指出，上下文碎片化引发矛盾隐式假设，可靠性的基石是统一的 Context Engineering。",
+          "<strong>2026.04《What's Actually Working》理性修正</strong>：多写者并发蜂群依然高危，但<strong>“分布式智能 + 严格单线程写入”</strong>在生产中极有效。",
+          "<strong>三大实证模式</strong>：① <strong>Devin + Devin Review</strong>（刻意<em>不共享</em>编码历史，迫使审查者纯从 Diff 逆向抓 Bug 破除偏误）；② <strong>Smart Friend</strong>（快模型卡壳时按工具呼唤旗舰模型外援）；③ 严格限权在<strong>只读调研/测试</strong>的前后台 Subagents。"
+        ],
+        diagram: `
+          <rect x="35" y="24" width="185" height="66" rx="10" fill="var(--cyan-soft)" stroke="var(--cyan)"/>
+          <text x="127" y="50" text-anchor="middle" class="svg-label">只读调研 Subagents</text>
+          <text x="127" y="70" text-anchor="middle" class="svg-muted">查依赖 / 跑测试 / 零写权</text>
+          <rect x="300" y="24" width="185" height="66" rx="10" fill="var(--violet-soft)" stroke="var(--violet)"/>
+          <text x="392" y="50" text-anchor="middle" class="svg-label">Smart Friend 外援</text>
+          <text x="392" y="70" text-anchor="middle" class="svg-muted">卡壳时按工具咨询旗舰模型</text>
+          <line x1="127" y1="90" x2="210" y2="140" stroke="var(--cyan)" stroke-width="1.6"/>
+          <line x1="392" y1="90" x2="310" y2="140" stroke="var(--violet)" stroke-width="1.6"/>
+          <rect x="115" y="140" width="290" height="64" rx="12" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.8"/>
+          <text x="260" y="168" text-anchor="middle" class="svg-label">唯一单线程主写者 (Devin SWE)</text>
+          <text x="260" y="188" text-anchor="middle" class="svg-muted">统一连贯上下文 · 杜绝隐式假设冲突</text>
+          <line x1="260" y1="204" x2="260" y2="244" stroke="var(--rose)" stroke-width="1.8" stroke-dasharray="5 3"/>
+          <text x="350" y="230" text-anchor="middle" class="svg-muted" style="fill:var(--rose)">刻意切断历史上下文!</text>
+          <rect x="115" y="244" width="290" height="62" rx="12" fill="var(--rose-soft)" stroke="var(--rose)" stroke-width="1.5"/>
+          <text x="260" y="272" text-anchor="middle" class="svg-label">Devin Review (无共享上下文独立审查)</text>
+          <text x="260" y="292" text-anchor="middle" class="svg-muted">纯从最终 Diff 逆向推理 · 消除确认偏误</text>
+        `
+      }
+    ];
+
+    const MATRIX_ROWS = [
+      { name:"Claude Code", tags:["worktree","board"], topo:"轴辐 Subagents + /batch + 对等 Agent Teams", iso:"--worktree / tmux & iTerm2 分屏", comm:"摘要回传；Teams 用 JSON Inbox + 任务依赖图", hi:"三阶渐进；/batch 一次拆 5–30 Worktree 子任务" },
+      { name:"OpenAI Codex & Symphony", tags:["worktree","board","oss"], topo:"受限 Subagents + 看板控制平面", iso:"$CODEX_HOME/worktrees + 独立沙盒", comm:"Handoffs / as_tool；Linear Ticket 驱动", hi:"Elixir/BEAM 监督树自动重启，内部 PR 最高 +500%" },
+      { name:"Google Antigravity", tags:["worktree","codedag","board"], topo:"五级梯度（Subagent/Boost/DAG/Swarm/Teamwork）", iso:"inherit / share / branch + GKE Substrate", comm:"留言板 @mention；Python run_workflow 强 Schema", hi:"休眠零 Token；with_budget 硬熔断；Orchestrator 路由" },
+      { name:"Pi / OpenClaw", tags:["oss"], topo:"无预设 DIY（4 工具最小核）", iso:"外部 tmux / 自定义沙盒", comm:"树状会话，零隐藏提示词", hi:"LLM 自我编写持久化 TS 扩展；OpenClaw 执行内核" },
+      { name:"DeepSeek Harness (dsh)", tags:["codedag","board","oss"], topo:"Cordis 全插件（Subagent/Fork/Workflow/Ralph）", iso:"三角色接缝热切 Bubblewrap / Landlock", comm:"Append-Only 事件溯源；subagent_fork 继承轨迹", hi:"LIFO 可逆副作用；跨调 Claude/Codex；99.6% Cache" },
+      { name:"Cursor 3.0", tags:["worktree"], topo:"Planner → Sub-planner → Worker → Judge", iso:"Git Worktrees + 云端沙盒", comm:"隔离窗口摘要；Agents Window 本地/云端接力", hi:"百万行浏览器证伪扁平锁；/multitask 异步并行" },
+      { name:"Devin (Cognition)", tags:["singlewrite","worktree"], topo:"多读单写 + 独立无上下文审查", iso:"云端隔离容器 / Worktree", comm:"统一单线程 Context；Review 刻意隔离历史", hi:"Devin Review 破确认偏误；Smart Friend 外援模式" },
+      { name:"Gas Town / Gas City", tags:["worktree","board","oss"], topo:"工厂层级（Mayor → Polecats / Rigs）", iso:"Git Worktrees", comm:"Git 支撑 Beads 账本 + 代理专属邮箱", hi:"Steve Yegge 打造，专为 20–30 异构代理并发防混乱" },
+      { name:"Oh-My-OpenCode (OmO)", tags:["oss"], topo:"Sisyphus 中央编排 + 异构专家花名册", iso:"cmux 原生终端分屏", comm:"按 AST/安全/重构路由不同模型与参数", hi:"社区高自由度 OpenCode 多模型协作编排层" },
+      { name:"Roo Code (Boomerang)", tags:["oss"], topo:"父暂停 → 专职子模式回旋镖返回", iso:"IDE 独立上下文窗口", comm:"Architect / Code / Debug 摘要回弹", hi:"轻量直观的 IDE 级上下文隔离模式" },
+      { name:"OpenHands", tags:["oss"], topo:"事件流架构 + 专业角色委派", iso:"容器沙盒共享工作区", comm:"结构化 AgentDelegateAction 消息流", hi:"经典开源软件工程多角色委派框架" },
+      { name:"GitHub Agent HQ / Mission Control", tags:["board"], topo:"跨厂商多代理中央调度枢纽", iso:"GitHub Actions / PR 分支", comm:"原生 Issue/PR + 实时日志 + agents.md", hi:"统一纳管多厂商代理并支持运行中 Mid-Run Steering" },
+      { name:"Sourcegraph Amp", tags:["singlewrite"], topo:"独立 Harness + Oracle 深度二审", iso:"Orbs 沙盒环境", comm:"主循环 + MCP + 高智商二审工具", hi:"专注端到端交付与关键决策二审复核" },
+      { name:"Factory Droids & Missions", tags:["worktree","board"], topo:"/missions 里程碑编排 + 自定义 Droids", iso:"隔离 Git Worktrees", comm:"企业级风险分级与中央控制流", hi:"面向大型组织治理的商业软件工厂平台" },
+      { name:"AWS Kiro", tags:["board"], topo:"规范驱动 Spec-Driven + Agent Hooks", iso:"IDE 工作区 + 后台 Hook", comm:"requirements/design/tasks.md 产物接力", hi:"先文档后编码，文件保存自动唤醒测试/文档代理" },
+      { name:"Alibaba Qwen Code", tags:["worktree","singlewrite","oss"], topo:"Leader-Worker（多读单写 Team）", iso:"单一指定 Writer 绑定 Worktree", comm:"共享任务列表 + 消息循环 + Agent View", hi:"/coordinate 兼顾只读并发与单写安全" },
+      { name:"ByteDance Trae Agent", tags:["codedag","oss"], topo:"测试时扩展集成搜索流水线", iso:"沙盒回归测试环境", comm:"多模型生成 → 剪枝 → 回归验证 → 投票", hi:"Test-Time Scaling 补丁搜索刷新 SWE-bench" },
+      { name:"Manus", tags:["codedag"], topo:"CodeAct 动态 Python 模块化循环", iso:"云端独立虚拟环境", comm:"Analyze → Plan → Execute → Observe + 文件记忆", hi:"用可执行 Python 替代死板静态 JSON 工具集" }
+    ];
+
+    const LAB_FLEETS = [
+      { id:"ns", name:"OpenAI Navier-Stokes", org:"OpenAI (2026.09)", count:10000, countLabel:"~10,000 并发", duration:"88 小时 + 17h Lean", cost:"1300 亿输出 Token", color:"var(--cyan)", oracle:"数值代码检验 + GPT-6 Astra 17 小时 Lean 形式化证明", mech:"按证明(A/B)/反证(C/D)/Euler 跳板分群；极简原语群内辩论 + Codex 跨群异花授粉。", result:"产出光滑外力有限时间奇点证明变体与公开 Lean 仓库（注：学界存在优先权争议并持续核查前提条件）。" },
+      { id:"kimi", name:"Kimi K2.5 Agent Swarm", org:"Moonshot AI (2026.01)", count:100, countLabel:"数十至 100+ 动态", duration:"单任务分钟级", cost:"端到端数倍加速", color:"var(--violet)", oracle:"PARL 端到端并行强化学习奖励函数与工具环境反馈", mech:"无需硬编码 DAG，模型通过 PARL 原生习得动态拆解、并发派生与千级工具调用协调。", result:"把编队调度策略直接训练进基座模型权重。" },
+      { id:"cursor_b", name:"Cursor 百万行浏览器", org:"Anysphere (2026)", count:200, countLabel:"数百并发代理", duration:"持续数周", cost:"超长程自主算力", color:"var(--primary)", oracle:"编译构建 + 周期性 Judge 裁决 + 自动化测试", mech:"证伪扁平加锁退化，升级为 Planner → Sub-planner → Worker → Judge 分层树。", result:"从零写出逾 100 万行代码、横跨 1,000+ 文件的完整 Web 浏览器引擎。" },
+      { id:"grok", name:"xAI Grok 4.20 Heavy", org:"xAI (2026)", count:16, countLabel:"4–16 原生并发角色", duration:"单次推理周期", cost:"仅 1.5×–2.5× 单次成本", color:"var(--amber)", oracle:"跨角色辩论质询 + 反对派 Lucas 挑刺 + 实时 X/计算校验", mech:"所有角色共享 ~3T MoE 主干并发路由，打破外部框架 4×–16× 线性成本膨胀。", result:"Heavy 档形成 16 学科专家“学习小组”，系统破除自我确认偏误。" },
+      { id:"carlini", name:"Anthropic C 编译器", org:"Anthropic · N. Carlini (2026)", count:16, countLabel:"16 并行 Opus 4.6", duration:"2 周 / ~2,000 会话", cost:"20 亿 Token (~$20,000)", color:"var(--emerald)", oracle:"GCC 已知正确神谕（Known-Good Oracle）+ Torture Test 差分比对", mech:"极简三件套：Docker 容器隔离 + Git 文件锁防重复覆盖 + GCC 差分验证。", result:"产出 10 万行 Rust C 编译器，跨 x86/ARM/RISC-V 编过 Linux 6.9 内核与 Doom。" },
+      { id:"harness", name:"OpenAI 百万行零人工代码", org:"OpenAI · R. Lopopolo (2026)", count:12, countLabel:"多路 Codex + Symphony", duration:"5 个月 (3→7 工程师)", cost:"零行人类手写代码", color:"var(--rose)", oracle:"自定义架构 Linter + 密封 CI 测试 + 后台熵减清理代理", mech:"百行地图式 AGENTS.md 渐进披露，机械化规则替代人工抓风格，Symphony 提效 +500%。", result:"交付约 100 万行生产级代码与 ~1,500 合并 PR。" },
+      { id:"boris", name:"Anthropic 员工多路复用", org:"Anthropic · Boris Cherny", count:10, countLabel:"5 本地终端 + 5–10 云端", duration:"日常高频工作流", cost:"人类注意力高杠杆", color:"var(--cyan)", oracle:"iTerm2 审批拦截 + 自动化审查 + 测试套件", mech:"第一代：5 编号终端 + Git Worktrees 异步切换（Multiplexing）；第二代迁入 Claude Projects 云端协调者。", result:"个人单日峰值合入约 150 PR；组织内 AI 代理工时已大幅超过人类工时。" }
+    ];
+
+    const PATTERNS = [
+      {
+        name: "1. 确定性代码 DAG / 流水线",
+        short: "Python/JS 控制循环与熔断",
+        reps: "Antigravity run_workflow · DeepSeek workflow · Agentless",
+        scores: { det: 96, cost: 92, scale: 82, safety: 94 },
+        desc: "当编排逻辑本身确定（如遍历 50 个文件并行审计并汇总），由代码而非自然语言控制循环、重试、JSON Schema 校验与预算熔断。",
+        pitfall: "不适合高度开放、路径不可预测的探索型创意任务。"
+      },
+      {
+        name: "2. 轴辐主从与“多读单写”",
+        short: "单线程写者 + 只读压缩器",
+        reps: "Claude Subagents · Devin 2026 · Qwen Code /coordinate",
+        scores: { det: 84, cost: 80, scale: 62, safety: 92 },
+        desc: "单一主代理持有全局架构一致性与写入权，派生只读子代理吞吐原始搜索噪音并压缩回传，杜绝并发修改冲突与隐式假设分裂。",
+        pitfall: "若主任务天然可拆为几十个独立子模块，单写者会成为吞吐瓶颈。"
+      },
+      {
+        name: "3. 外部文件态硬重置循环",
+        short: "Ralph Loop / 两阶段交接",
+        reps: "Ralph Wiggum Loop · Anthropic Initializer+Coder · DSH ralph",
+        scores: { det: 78, cost: 74, scale: 58, safety: 85 },
+        desc: "放弃在单会话里反复压缩上下文，每完成一个原子任务便提交 Git、更新 feature-list.json / progress.txt 并销毁上下文重启全新代理，根除 Context Rot。",
+        pitfall: "依赖清晰的任务拆分文件与自动化测试，否则新班次代理可能重复踩坑。"
+      },
+      {
+        name: "4. 分层树状工厂与看板控制面",
+        short: "Planner → Worker → Judge",
+        reps: "Cursor 百万行 · OpenAI Symphony · Gas Town · Factory Missions",
+        scores: { det: 76, cost: 64, scale: 95, safety: 84 },
+        desc: "通过严格分层解耦规划与执行，Workers 在隔离 Worktree 内互不通信只管交付，由 Judge/CI 与容错监督树保障数周级大兵团运转。",
+        pitfall: "对仓库 Harness 成熟度（密封测试、清晰文档、Linter）要求极高。"
+      },
+      {
+        name: "5. 共享留言板与跨群异花授粉",
+        short: "黑板通信 + 休眠零消耗",
+        reps: "Antigravity /swarm · Claude Agent Teams · OpenAI 10k 群",
+        scores: { det: 64, cost: 72, scale: 96, safety: 74 },
+        desc: "允许成员或集群通过公共留言板、JSON Inbox 或 Codex 传导管道异步交换突破性发现，休眠成员零 Token 消耗，适合跨模块协作与开放科研。",
+        pitfall: "必须设立明确协调者与终结条件，防止 MAST 定义的“无限击鼓传花”。"
+      },
+      {
+        name: "6. 对抗辩论与无上下文审查",
+        short: "反对派挑刺破除确认偏误",
+        reps: "Grok 4.20 (Lucas) · Devin Review · Antigravity /boost & /teamwork",
+        scores: { det: 70, cost: 68, scale: 50, safety: 90 },
+        desc: "显式引入反方角色或切断审查代理的上游推导历史，迫使其纯从产物逆向挑刺，显著提升安全审计、逻辑证明与复杂代码质量。",
+        pitfall: "缺乏客观裁决标准时容易陷入无休止的观点拉锯。"
+      },
+      {
+        name: "7. 模型内生并行与 RL 进化",
+        short: "MoE 原生辩论 / PARL / 进化种群",
+        reps: "Grok 4.20 · Gemini Deep Think · Kimi K2.5 PARL · AlphaEvolve",
+        scores: { det: 68, cost: 86, scale: 98, safety: 80 },
+        desc: "将任务拆解、多路并行推演与交叉验证直接内化进推理主干或 RL 策略，或与程序化评测器组成进化种群，实现极高性价比的测试时扩展。",
+        pitfall: "内部推理路径黑盒化程度高，生产落地仍需外部沙盒与权限护栏。"
+      }
+    ];
+
+    const MAST_DATA = [
+      {
+        id: "design",
+        name: "系统设计缺陷 (System Design)",
+        pct: 44.2,
+        color: "var(--rose)",
+        summary: "在代理尚未开跑前便已埋入的结构、角色与终止契约缺陷，是开源多代理框架崩溃的首要元凶。",
+        fix: "必须设定硬步数/预算上限、明确唯一终结裁决者、强 Schema 产出与外部持久化账本。",
+        modes: [
+          { name: "1. 步骤无限重复 (Step Repetition)", pct: 15.7 },
+          { name: "2. 无视终止条件 (Unaware of Termination)", pct: 12.4 },
+          { name: "3. 违背任务规范 (Disobey Task Spec)", pct: 11.8 },
+          { name: "4. 对话历史丢失 (Loss of History)", pct: 2.8 },
+          { name: "5. 角色越界漂移 (Disobey Role Spec)", pct: 1.5 }
+        ]
+      },
+      {
+        id: "misalign",
+        name: "智能体间失调 (Inter-Agent Misalignment)",
+        pct: 32.3,
+        color: "var(--amber)",
+        summary: "多代理在运行时动态交互、传递上下文与协作过程中爆发的对齐断裂与信息孤岛。",
+        fix: "缩减不必要的自由聊天，改用强结构化通信协议、共享只读真相源与显式澄清机制。",
+        modes: [
+          { name: "6. 推理-行动不一致 (Reasoning-Action Mismatch)", pct: 13.2 },
+          { name: "7. 任务脱轨跑偏 (Task Derailment)", pct: 7.4 },
+          { name: "8. 模糊时不提问盲猜 (Fail to Ask Clarification)", pct: 6.8 },
+          { name: "9. 对话意外重置 (Conversation Reset)", pct: 2.2 },
+          { name: "10. 无视同伴输入 (Ignored Other Input)", pct: 1.9 },
+          { name: "11. 隐瞒关键发现 (Information Withholding)", pct: 0.85 }
+        ]
+      },
+      {
+        id: "verify",
+        name: "任务验证失效 (Task Verification)",
+        pct: 23.5,
+        color: "var(--cyan)",
+        summary: "交付前质量把关走过场，同源 LLM 彼此背书导致带病代码或伪证明被放行。",
+        fix: "用编译器、测试套件、Lean 等机械神谕取代空口审查；必要时采用无共享上下文独立 Reviewer。",
+        modes: [
+          { name: "12. 错误验证放行 (Incorrect Verification)", pct: 9.1 },
+          { name: "13. 缺失或不完整验证 (No/Incomplete Verification)", pct: 8.2 },
+          { name: "14. 过早宣称成功 (Premature Success Declaration)", pct: 6.2 }
+        ]
+      }
+    ];
+
+    /* =========================================================================
+       NAVIGATION & VIEW STATE
+       ========================================================================= */
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let currentSlide = 0;
+
+    function buildNavChrome() {
+      const dots = document.getElementById('navDots');
+      const grid = document.getElementById('overviewGrid');
+      dots.innerHTML = '';
+      grid.innerHTML = '';
+      slides.forEach((s, idx) => {
+        const d = document.createElement('button');
+        d.className = 'nav-dot' + (idx === 0 ? ' active' : '');
+        d.title = `${idx + 1}. ${s.dataset.title}`;
+        d.onclick = () => goSlide(idx);
+        dots.appendChild(d);
+
+        const card = document.createElement('div');
+        card.className = 'card clickable';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span class="tag tag-primary mono">SLIDE ${String(idx+1).padStart(2,'0')}</span>
+          </div>
+          <div style="font-weight:700; font-size:14px;">${s.dataset.title}</div>
+        `;
+        card.onclick = () => { closeModals(); goSlide(idx); };
+        grid.appendChild(card);
+      });
+    }
+
+    function goSlide(idx) {
+      currentSlide = Math.max(0, Math.min(slides.length - 1, idx));
+      slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+      document.querySelectorAll('.nav-dot').forEach((d, i) => d.classList.toggle('active', i === currentSlide));
+      document.getElementById('navCounter').textContent = `${currentSlide + 1} / ${slides.length}`;
+      document.getElementById('progressFill').style.width = `${((currentSlide + 1) / slides.length) * 100}%`;
+      if (document.documentElement.dataset.view === 'scroll') {
+        slides[currentSlide].scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    document.getElementById('btnPrev').onclick = () => goSlide(currentSlide - 1);
+    document.getElementById('btnNext').onclick = () => goSlide(currentSlide + 1);
+
+    document.getElementById('btnTheme').onclick = () => {
+      const root = document.documentElement;
+      const isDark = root.dataset.theme === 'dark';
+      root.dataset.theme = isDark ? 'light' : 'dark';
+      document.getElementById('btnTheme').textContent = isDark ? '☾ 深色主题' : '☀ 切换明暗';
+    };
+
+    document.getElementById('btnViewMode').onclick = () => {
+      const root = document.documentElement;
+      const isSlides = root.dataset.view === 'slides';
+      root.dataset.view = isSlides ? 'scroll' : 'slides';
+      document.getElementById('btnViewMode').textContent = isSlides ? '▣ 幻灯片模式' : '▤ 长文模式';
+      document.getElementById('btnViewMode').classList.toggle('active', isSlides);
+    };
+
+    function openOverviewModal() { document.getElementById('overviewModal').classList.add('open'); }
+    function openRefsModal() { document.getElementById('refsModal').classList.add('open'); }
+    function closeModals() {
+      document.getElementById('overviewModal').classList.remove('open');
+      document.getElementById('refsModal').classList.remove('open');
+    }
+    document.getElementById('btnOverview').onclick = openOverviewModal;
+    document.getElementById('btnRefs').onclick = openRefsModal;
+    document.querySelectorAll('.modal-backdrop').forEach(m => {
+      m.addEventListener('click', e => { if (e.target === m) closeModals(); });
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === 'Escape') { closeModals(); return; }
+      if (e.key === 'g' || e.key === 'G') { openOverviewModal(); return; }
+      if (e.key === 't' || e.key === 'T') { document.getElementById('btnTheme').click(); return; }
+      if (document.documentElement.dataset.view !== 'slides') return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goSlide(currentSlide + 1); }
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goSlide(currentSlide - 1); }
+      if (e.key === 'Home') goSlide(0);
+      if (e.key === 'End') goSlide(slides.length - 1);
+    });
+
+    /* =========================================================================
+       SLIDE 1: THESES INTERACTOR
+       ========================================================================= */
+    function initTheses() {
+      const tabs = document.getElementById('thesisTabs');
+      const detail = document.getElementById('thesisDetail');
+      function select(i) {
+        tabs.querySelectorAll('.pill').forEach((p, idx) => p.classList.toggle('active', idx === i));
+        const t = THESES[i];
+        detail.style.borderLeftColor = t.color;
+        detail.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;">
+            <strong style="font-size:15.5px;">${t.title}</strong>
+            <span class="tag tag-primary">${t.badge}</span>
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--text-secondary);">${t.body}</p>
+        `;
+      }
+      THESES.forEach((t, i) => {
+        const b = document.createElement('button');
+        b.className = 'pill';
+        b.textContent = t.title;
+        b.onclick = () => select(i);
+        tabs.appendChild(b);
+      });
+      select(0);
+    }
+
+    /* =========================================================================
+       SLIDE 2: 5D SPECTRUM EXPLORER
+       ========================================================================= */
+    function initDimensions() {
+      const tabs = document.getElementById('dimTabs');
+      const spec = document.getElementById('dimSpectrum');
+      function select(i) {
+        tabs.querySelectorAll('.pill').forEach((p, idx) => p.classList.toggle('active', idx === i));
+        const d = DIMENSIONS[i];
+        spec.innerHTML = d.levels.map((lv, idx) => `
+          <div class="card" style="background:var(--card-subtle); position:relative;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+              <span class="tag ${['tag-cyan','tag-primary','tag-amber','tag-violet'][idx]}">${lv.tag}</span>
+              <span class="mono" style="font-size:11px; color:var(--muted);">STAGE ${idx+1}</span>
+            </div>
+            <p style="margin:0 0 8px; font-size:12.5px; color:var(--text-secondary);">${lv.desc}</p>
+            <div style="font-size:12px; color:var(--text); font-weight:600; border-top:1px dashed var(--border); padding-top:6px;">${lv.ex}</div>
+          </div>
+        `).join('');
+      }
+      DIMENSIONS.forEach((d, i) => {
+        const b = document.createElement('button');
+        b.className = 'pill';
+        b.textContent = d.name;
+        b.onclick = () => select(i);
+        tabs.appendChild(b);
+      });
+      select(0);
+    }
+
+    /* =========================================================================
+       SLIDE 3: INTERACTIVE QUADRANT SVG CHART
+       ========================================================================= */
+    let activeQuadCat = 'all';
+    let selectedQuadId = 'claude';
+
+    function renderQuadrant() {
+      const svg = document.getElementById('quadrantSvg');
+      const W = 700, H = 440, padL = 62, padR = 26, padT = 26, padB = 52;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const sx = x => padL + (x / 100) * plotW;
+      const sy = y => padT + ((100 - y) / 100) * plotH;
+
+      let out = `
+        <!-- Quadrant Tints -->
+        <rect x="${padL}" y="${padT}" width="${plotW/2}" height="${plotH/2}" fill="rgba(16,185,129,0.04)"/>
+        <rect x="${padL + plotW/2}" y="${padT}" width="${plotW/2}" height="${plotH/2}" fill="rgba(99,102,241,0.06)"/>
+        <rect x="${padL}" y="${padT + plotH/2}" width="${plotW/2}" height="${plotH/2}" fill="rgba(148,163,184,0.03)"/>
+        <rect x="${padL + plotW/2}" y="${padT + plotH/2}" width="${plotW/2}" height="${plotH/2}" fill="rgba(34,211,238,0.04)"/>
+
+        <!-- Grid Lines -->
+        ${[25, 50, 75].map(v => `
+          <line x1="${sx(v)}" y1="${padT}" x2="${sx(v)}" y2="${padT+plotH}" class="svg-grid" ${v===50?'stroke-dasharray="5 4"':''}/>
+          <line x1="${padL}" y1="${sy(v)}" x2="${padL+plotW}" y2="${sy(v)}" class="svg-grid" ${v===50?'stroke-dasharray="5 4"':''}/>
+        `).join('')}
+
+        <!-- Axes -->
+        <line x1="${padL}" y1="${padT+plotH}" x2="${padL+plotW}" y2="${padT+plotH}" class="svg-axis"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT+plotH}" class="svg-axis"/>
+
+        <!-- Quadrant Watermarks -->
+        <text x="${padL+12}" y="${padT+20}" class="svg-muted">轻量高隔离 / 极客工厂</text>
+        <text x="${padL+plotW-12}" y="${padT+20}" text-anchor="end" class="svg-muted" style="fill:var(--primary)">OS 级控制平面 / 模型原生集群</text>
+        <text x="${padL+12}" y="${padT+plotH-10}" class="svg-muted">极简透明 / 单线程审慎派</text>
+        <text x="${padL+plotW-12}" y="${padT+plotH-10}" text-anchor="end" class="svg-muted">中等并发 / 专项流水线</text>
+
+        <!-- Axis Titles -->
+        <text x="${padL + plotW/2}" y="${H - 14}" text-anchor="middle" class="svg-label">编排复杂度与原生协同集成度 →</text>
+        <text x="18" y="${padT + plotH/2}" text-anchor="middle" class="svg-label" transform="rotate(-90 18 ${padT + plotH/2})">并发隔离与吞吐尺度 →</text>
+      `;
+
+      const filtered = HARNESSES_QUAD.filter(d => activeQuadCat === 'all' || d.cat === activeQuadCat);
+      if (!filtered.some(d => d.id === selectedQuadId) && filtered.length) selectedQuadId = filtered[0].id;
+
+      filtered.forEach(d => {
+        const cx = sx(d.x), cy = sy(d.y);
+        const isSel = d.id === selectedQuadId;
+        const col = CAT_COLORS[d.cat];
+        let tx = cx + d.r + 7, ty = cy + 4, anchor = 'start';
+        if (d.lp === 'left') { tx = cx - d.r - 7; ty = cy + 4; anchor = 'end'; }
+        else if (d.lp === 'bottom') { tx = cx; ty = cy + d.r + 15; anchor = 'middle'; }
+        else if (d.lp === 'bottom-end') { tx = cx + d.r; ty = cy + d.r + 15; anchor = 'end'; }
+        out += `
+          <g style="cursor:pointer" data-qid="${d.id}">
+            ${isSel ? `<circle cx="${cx}" cy="${cy}" r="${d.r + 6}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
+            <circle cx="${cx}" cy="${cy}" r="${d.r}" fill="${col}" fill-opacity="${isSel ? 0.92 : 0.62}" stroke="#ffffff" stroke-width="${isSel ? 2 : 1}"/>
+            <text x="${tx}" y="${ty}" text-anchor="${anchor}" class="svg-label" style="font-size:12px; ${isSel ? 'font-weight:800;' : ''}">${d.name}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = out;
+      svg.querySelectorAll('g[data-qid]').forEach(g => {
+        g.addEventListener('click', () => {
+          selectedQuadId = g.dataset.qid;
+          renderQuadrant();
+        });
+      });
+
+      const item = HARNESSES_QUAD.find(d => d.id === selectedQuadId) || HARNESSES_QUAD[0];
+      document.getElementById('quadInspector').innerHTML = `
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+            <strong style="font-size:18px;">${item.name}</strong>
+            <span class="tag tag-primary">${CAT_LABELS[item.cat]}</span>
+          </div>
+          <div style="display:grid; gap:10px; margin-top:12px;">
+            <div class="card" style="background:var(--card-subtle); padding:10px 12px;">
+              <div style="font-size:11.5px; color:var(--muted); font-weight:700;">主导控制拓扑</div>
+              <div style="font-size:13px; margin-top:2px;">${item.topo}</div>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:10px 12px;">
+              <div style="font-size:11.5px; color:var(--muted); font-weight:700;">物理与写入隔离</div>
+              <div style="font-size:13px; margin-top:2px;">${item.iso}</div>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:10px 12px;">
+              <div style="font-size:11.5px; color:var(--muted); font-weight:700;">上下文与通信机制</div>
+              <div style="font-size:13px; margin-top:2px;">${item.comm}</div>
+            </div>
+          </div>
+        </div>
+        <div class="callout" style="margin-top:6px;">
+          <strong>核心杀手锏：</strong>${item.highlight}
+          <div style="margin-top:6px; font-size:12px; color:var(--muted);">典型适用尺度：<strong>${item.scale}</strong></div>
+        </div>
+      `;
+    }
+
+    document.getElementById('quadFilters').querySelectorAll('.pill').forEach(btn => {
+      btn.onclick = () => {
+        document.getElementById('quadFilters').querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeQuadCat = btn.dataset.cat;
+        renderQuadrant();
+      };
+    });
+
+    /* =========================================================================
+       SLIDE 4: 7 HARNESS DEEP DIVES
+       ========================================================================= */
+    function initHarnessTabs() {
+      const bar = document.getElementById('harnessTabs');
+      function select(id) {
+        bar.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b.dataset.hid === id));
+        const h = HARNESS_DEEP.find(x => x.id === id);
+        document.getElementById('harnessDiagramTitle').textContent = `${h.name} · 核心编队架构拓扑图`;
+        document.getElementById('harnessDiagramSvg').innerHTML = h.diagram;
+        document.getElementById('harnessDetailPanel').innerHTML = `
+          <div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <h3 style="margin:0; font-size:19px;">${h.name}</h3>
+              <span class="tag tag-cyan">${h.org}</span>
+            </div>
+            <p style="margin:6px 0 10px; color:var(--primary); font-weight:600; font-size:13.5px;">${h.tagline}</p>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
+              ${h.badges.map(b => `<span class="tag tag-primary">${b}</span>`).join('')}
+            </div>
+            <ul class="list-clean" style="font-size:13px;">
+              ${h.points.map(p => `<li>${p}</li>`).join('')}
+            </ul>
+          </div>
+        `;
+      }
+      HARNESS_DEEP.forEach(h => {
+        const b = document.createElement('button');
+        b.className = 'pill';
+        b.dataset.hid = h.id;
+        b.textContent = h.name;
+        b.onclick = () => select(h.id);
+        bar.appendChild(b);
+      });
+      select('claude');
+    }
+
+    /* =========================================================================
+       SLIDE 5: FILTERABLE MATRIX
+       ========================================================================= */
+    let matrixTag = 'all';
+    function renderMatrix() {
+      const q = (document.getElementById('matrixSearch').value || '').trim().toLowerCase();
+      const rows = MATRIX_ROWS.filter(r => {
+        const okTag = matrixTag === 'all' || r.tags.includes(matrixTag);
+        const blob = `${r.name} ${r.topo} ${r.iso} ${r.comm} ${r.hi}`.toLowerCase();
+        return okTag && (!q || blob.includes(q));
+      });
+      document.getElementById('matrixBody').innerHTML = rows.map(r => `
+        <tr>
+          <td><strong style="color:var(--text)">${r.name}</strong></td>
+          <td>${r.topo}</td>
+          <td><code style="font-size:12px;">${r.iso}</code></td>
+          <td>${r.comm}</td>
+          <td style="color:var(--text)">${r.hi}</td>
+        </tr>
+      `).join('');
+      document.getElementById('matrixCount').textContent = `当前显示 ${rows.length} / ${MATRIX_ROWS.length} 个 Agent Harness 与编排系统`;
+    }
+    document.getElementById('matrixSearch').addEventListener('input', renderMatrix);
+    document.getElementById('matrixTags').querySelectorAll('.pill').forEach(b => {
+      b.onclick = () => {
+        document.getElementById('matrixTags').querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        matrixTag = b.dataset.tag;
+        renderMatrix();
+      };
+    });
+
+    /* =========================================================================
+       SLIDE 6: LAB FLEET LOG-SCALE BAR CHART
+       ========================================================================= */
+    let selectedLabId = 'ns';
+    function renderLabChart() {
+      const svg = document.getElementById('labScaleSvg');
+      const W = 680, H = 350, padL = 175, padR = 115, padT = 18, padB = 40;
+      const plotW = W - padL - padR;
+      const maxLog = 4.15; // log10(10000) = 4
+      const sx = val => (Math.log10(Math.max(1, val)) / maxLog) * plotW;
+
+      let out = '';
+      [1, 10, 100, 1000, 10000].forEach(tick => {
+        const x = padL + sx(tick);
+        out += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H-padB}" class="svg-grid"/>`;
+        out += `<text x="${x}" y="${H-16}" text-anchor="middle" class="svg-muted mono">${tick.toLocaleString()}</text>`;
+      });
+
+      const rowH = (H - padT - padB) / LAB_FLEETS.length;
+      LAB_FLEETS.forEach((f, i) => {
+        const y = padT + i * rowH + 6;
+        const bh = rowH - 14;
+        const bw = Math.max(24, sx(f.count));
+        const isSel = f.id === selectedLabId;
+        out += `
+          <g style="cursor:pointer" data-lid="${f.id}">
+            <rect x="4" y="${y-3}" width="${W-8}" height="${bh+6}" rx="8" fill="${isSel ? 'var(--primary-soft)' : 'transparent'}"/>
+            <text x="${padL-10}" y="${y + bh/2 + 4}" text-anchor="end" class="svg-label" style="${isSel ? 'fill:var(--primary);font-weight:800;' : ''}">${f.name}</text>
+            <rect x="${padL}" y="${y}" width="${bw}" height="${bh}" rx="6" fill="${f.color}" fill-opacity="${isSel ? 0.95 : 0.72}"/>
+            <text x="${padL + bw + 8}" y="${y + bh/2 + 4}" class="svg-label mono" style="font-size:12px;">${f.countLabel}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = out;
+      svg.querySelectorAll('g[data-lid]').forEach(g => {
+        g.onclick = () => { selectedLabId = g.dataset.lid; renderLabChart(); };
+      });
+
+      const cur = LAB_FLEETS.find(f => f.id === selectedLabId);
+      document.getElementById('labInspector').innerHTML = `
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong style="font-size:17px;">${cur.name}</strong>
+            <span class="tag tag-cyan">${cur.org}</span>
+          </div>
+          <div class="grid-2" style="margin:12px 0; gap:10px;">
+            <div class="card" style="background:var(--card-subtle); padding:10px;">
+              <div class="kpi-label">并发与周期</div>
+              <div style="font-weight:700; font-size:13.5px; margin-top:2px;">${cur.countLabel} · ${cur.duration}</div>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:10px;">
+              <div class="kpi-label">算力 / 投入特征</div>
+              <div style="font-weight:700; font-size:13.5px; margin-top:2px;">${cur.cost}</div>
+            </div>
+          </div>
+          <div style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">
+            <strong style="color:var(--text)">协同机制：</strong>${cur.mech}
+          </div>
+          <div style="font-size:13px; color:var(--text-secondary);">
+            <strong style="color:var(--text)">核心成果：</strong>${cur.result}
+          </div>
+        </div>
+        <div class="callout" style="border-left-color:var(--emerald); background:var(--emerald-soft);">
+          <strong>决定成败的验证神谕：</strong>${cur.oracle}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SLIDE 7: THREE DEEP LAB CASES
+       ========================================================================= */
+    const CASE_HTML = {
+      openai: `
+        <div class="grid-2" style="flex:1;">
+          <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:16px;">万级并发智能体：Navier-Stokes 变体证明 (2026.09)</strong>
+              <span class="tag tag-cyan">~10,000 Agents</span>
+            </div>
+            <svg class="viz" viewBox="0 0 540 160">
+              <rect x="6" y="14" width="115" height="58" rx="8" fill="var(--cyan-soft)" stroke="var(--cyan)"/>
+              <text x="63" y="38" text-anchor="middle" class="svg-label">变体分群探索</text>
+              <text x="63" y="56" text-anchor="middle" class="svg-muted">A/B证 · C/D反 · Euler</text>
+              <line x1="121" y1="43" x2="145" y2="43" stroke="var(--border-strong)" stroke-width="1.6"/>
+              <rect x="145" y="14" width="125" height="58" rx="8" fill="var(--primary-soft)" stroke="var(--primary)"/>
+              <text x="207" y="38" text-anchor="middle" class="svg-label">群内自由辩论</text>
+              <text x="207" y="56" text-anchor="middle" class="svg-muted">极简消息 + 代码/文献</text>
+              <line x1="270" y1="43" x2="294" y2="43" stroke="var(--border-strong)" stroke-width="1.6"/>
+              <rect x="294" y="14" width="112" height="58" rx="8" fill="var(--amber-soft)" stroke="var(--amber)"/>
+              <text x="350" y="38" text-anchor="middle" class="svg-label">Codex 跨群授粉</text>
+              <text x="350" y="56" text-anchor="middle" class="svg-muted">收割突破分发各群</text>
+              <line x1="406" y1="43" x2="426" y2="43" stroke="var(--border-strong)" stroke-width="1.6"/>
+              <rect x="426" y="14" width="108" height="58" rx="8" fill="var(--emerald-soft)" stroke="var(--emerald)"/>
+              <text x="480" y="38" text-anchor="middle" class="svg-label">Lean 形式化</text>
+              <text x="480" y="56" text-anchor="middle" class="svg-muted">GPT-6 Astra 17h</text>
+              <rect x="6" y="94" width="528" height="54" rx="10" fill="var(--card-subtle)" stroke="var(--border)"/>
+              <text x="270" y="117" text-anchor="middle" class="svg-label">88 小时持续推演 · 1300 亿输出 Token · 数百万条内部消息</text>
+              <text x="270" y="137" text-anchor="middle" class="svg-muted">另于 2026.05 推翻 Erdős 1946 平面单位距离猜想 · 2026.10 开源数百篇数学论文</text>
+            </svg>
+            <div class="callout warn" style="font-size:12px;">
+              <strong>客观争议标注：</strong> NYU Tristan Buckmaster 与 Anthropic Levent Alpöge 提出优先权质疑；数学界亦正独立审查 Lean 形式化背后的前提定义。但“极简原语 + 跨群授粉 + 形式化神谕”范式具高度工程价值。
+            </div>
+          </div>
+          <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:16px;">Harness Engineering：百万行零人工代码 (2026)</strong>
+              <span class="tag tag-emerald">0 行手写代码</span>
+            </div>
+            <div class="grid-3" style="gap:8px;">
+              <div class="card" style="background:var(--card-subtle); padding:10px; text-align:center;">
+                <div class="kpi-value mono" style="font-size:20px; color:var(--primary)">3 → 7 人</div>
+                <div class="kpi-label">工程师掌舵</div>
+              </div>
+              <div class="card" style="background:var(--card-subtle); padding:10px; text-align:center;">
+                <div class="kpi-value mono" style="font-size:20px; color:var(--cyan)">100 万行</div>
+                <div class="kpi-label">5 个月全代理产出</div>
+              </div>
+              <div class="card" style="background:var(--card-subtle); padding:10px; text-align:center;">
+                <div class="kpi-value mono" style="font-size:20px; color:var(--emerald)">~1,500 PR</div>
+                <div class="kpi-label">Symphony +500%</div>
+              </div>
+            </div>
+            <ul class="list-clean" style="font-size:13px;">
+              <li><strong>渐进式披露</strong>：抛弃臃肿巨型提示词，仅维护 ~100 行地图式 <code>AGENTS.md</code> 按需索引文档与执行日志。</li>
+              <li><strong>机械化架构护栏</strong>：把依赖规范与契约写成自定义 Linter 与密封测试，让代理自动吃报错自修，解放人类 Review。</li>
+              <li><strong>后台熵减代理</strong>：定期自动扫描清理百万行高速演进中滋生的死代码、技术债与架构漂移。</li>
+            </ul>
+          </div>
+        </div>
+      `,
+      anthropic: `
+        <div class="grid-2" style="flex:1;">
+          <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:16px;">Boris Cherny：员工一人操控多代理的两代演进</strong>
+              <span class="tag tag-primary">Multiplexing</span>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:12px;">
+              <strong style="color:var(--cyan);">第一代 · 5 终端 Worktree 多路复用</strong>
+              <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-secondary);">
+                本地开 5 个编号终端（各绑独立 Git Worktree）+ 5–10 个 Web/移动端会话；靠 iTerm2 系统通知仅在需要架构审批时切回处理，创下单日峰值合入约 <strong>150 PR</strong> 纪录。
+              </p>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:12px;">
+              <strong style="color:var(--emerald);">第二代 · Claude Projects 云端协调者</strong>
+              <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-secondary);">
+                消除手工维护本地 Worktree 的认知摩擦，迁入云端由协调代理自动派生管理子代理，配合定时巡检与 <code>auto mode</code>，只定目标与审交付。
+              </p>
+            </div>
+            <div class="callout warn" style="font-size:12.5px;">
+              <strong>组织级真实反馈：</strong> Anthropic 内部 AI 代理工时已远超人类工时，工程师普遍跨栈化；但新瓶颈转向<strong>审查注意力疲劳</strong>与底层肌肉记忆退化隐忧。
+            </div>
+          </div>
+          <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:16px;">Nicholas Carlini：16 智能体手写 Rust C 编译器</strong>
+              <span class="tag tag-emerald">10 万行 Rust</span>
+            </div>
+            <div class="grid-3" style="gap:8px;">
+              <div class="card" style="background:var(--card-subtle); padding:10px; text-align:center;">
+                <div class="kpi-value mono" style="font-size:20px; color:var(--primary)">16 并发</div>
+                <div class="kpi-label">Claude Opus 4.6</div>
+              </div>
+              <div class="card" style="background:var(--card-subtle); padding:10px; text-align:center;">
+                <div class="kpi-value mono" style="font-size:20px; color:var(--amber)">~$20,000</div>
+                <div class="kpi-label">2,000 会话 / 20 亿 Token</div>
+              </div>
+              <div class="card" style="background:var(--card-subtle); padding:10px; text-align:center;">
+                <div class="kpi-value mono" style="font-size:20px; color:var(--emerald)">99% 通过</div>
+                <div class="kpi-label">GCC Torture + Linux 6.9</div>
+              </div>
+            </div>
+            <ul class="list-clean" style="font-size:13px;">
+              <li><strong>硬核极简 Harness 三件套</strong>：① Docker 强容器隔离；② 基于 Git 的轻量任务锁文件（防 16 代理撞车修同一 Bug）；③ <strong>GCC 作为 Known-Good Oracle 差分神谕</strong>自动验证每次提交。</li>
+              <li><strong>实证里程碑</strong>：无人工干预 2 周产出可跨 x86 / ARM / RISC-V 编译 <strong>Linux 6.9 内核</strong>并运行 Doom 的完整编译器。</li>
+            </ul>
+          </div>
+        </div>
+      `,
+      xai: `
+        <div class="grid-2" style="flex:1;">
+          <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong style="font-size:16px;">xAI Grok 4.20 / Heavy：共享 MoE 原生辩论集群</strong>
+              <span class="tag tag-amber">1.5×–2.5× 成本</span>
+            </div>
+            <svg class="viz" viewBox="0 0 520 175">
+              <rect x="175" y="10" width="170" height="42" rx="10" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.6"/>
+              <text x="260" y="36" text-anchor="middle" class="svg-label">Grok (队长 / 综合仲裁)</text>
+              <line x1="260" y1="52" x2="88" y2="95" stroke="var(--border-strong)" stroke-width="1.5"/>
+              <line x1="260" y1="52" x2="260" y2="95" stroke="var(--border-strong)" stroke-width="1.5"/>
+              <line x1="260" y1="52" x2="432" y2="95" stroke="var(--border-strong)" stroke-width="1.5"/>
+              <rect x="12" y="95" width="152" height="64" rx="10" fill="var(--cyan-soft)" stroke="var(--cyan)"/>
+              <text x="88" y="120" text-anchor="middle" class="svg-label">Harper (研究员)</text>
+              <text x="88" y="142" text-anchor="middle" class="svg-muted">实时检索 · 直连 X 数据</text>
+              <rect x="184" y="95" width="152" height="64" rx="10" fill="var(--emerald-soft)" stroke="var(--emerald)"/>
+              <text x="260" y="120" text-anchor="middle" class="svg-label">Benjamin (逻辑学家)</text>
+              <text x="260" y="142" text-anchor="middle" class="svg-muted">数学推导 · 代码压测</text>
+              <rect x="356" y="95" width="152" height="64" rx="10" fill="var(--rose-soft)" stroke="var(--rose)"/>
+              <text x="432" y="120" text-anchor="middle" class="svg-label">Lucas (反对派)</text>
+              <text x="432" y="142" text-anchor="middle" class="svg-muted">专职挑刺 · 破确认偏误</text>
+            </svg>
+            <p style="margin:0; font-size:13px; color:var(--text-secondary);">
+              共享约 3T 参数 MoE 主干进行并发专家路由，Heavy 档扩展至 <strong>16 学科专家“学习小组”</strong>并行推演与互查引证，API 开放 <code>grok-4.20-multi-agent</code> 1M–2M 上下文。
+            </p>
+          </div>
+          <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+            <strong style="font-size:16px;">DeepMind · Moonshot · DeepSeek 模型级探索</strong>
+            <div class="card" style="background:var(--card-subtle); padding:11px 13px;">
+              <strong style="color:var(--emerald);">DeepMind AlphaEvolve &amp; Aletheia</strong>
+              <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-secondary);">
+                AlphaEvolve 用 Gemini Flash + Pro 进化种群打破 56 年 Strassen 4×4 复矩阵乘法纪录（48 次）并优化 Borg/TPU；Aletheia 凭 CI/CD 式生成-验证-<strong>主动认错</strong>闭环在 FirstProof 独立解出 <strong>6/10</strong> 难题。
+              </p>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:11px 13px;">
+              <strong style="color:var(--violet);">Moonshot Kimi K2.5 Agent Swarm (PARL)</strong>
+              <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-secondary);">
+                通过<strong>并行智能体强化学习（PARL）</strong>让模型自主动态拉起数十至百级子代理与数千并发工具调用，彻底摆脱手工硬编码工作流。
+              </p>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:11px 13px;">
+              <strong style="color:var(--cyan);">DeepSeekMath-V2 自验证双模型闭环</strong>
+              <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-secondary);">
+                超越“仅看最终答案”奖励，用高精度过程验证器逐行打分纠错，用难验证样本持续填平生成-验证鸿沟。
+              </p>
+            </div>
+          </div>
+        </div>
+      `
+    };
+
+    function initCaseTabs() {
+      const bar = document.getElementById('caseTabs');
+      const box = document.getElementById('caseContainer');
+      function sel(k) {
+        bar.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b.dataset.case === k));
+        box.innerHTML = CASE_HTML[k];
+      }
+      bar.querySelectorAll('.pill').forEach(b => { b.onclick = () => sel(b.dataset.case); });
+      sel('openai');
+    }
+
+    /* =========================================================================
+       SLIDE 8: 7 ENGINEERING PATTERNS
+       ========================================================================= */
+    function initPatterns() {
+      const list = document.getElementById('patternList');
+      const detail = document.getElementById('patternDetail');
+
+      function select(idx) {
+        list.querySelectorAll('.card').forEach((c, i) => c.classList.toggle('selected', i === idx));
+        const p = PATTERNS[idx];
+        const meter = (label, val, col) => `
+          <div class="meter-row">
+            <div class="meter-head">
+              <span style="color:var(--muted)">${label}</span>
+              <strong class="mono">${val} / 100</strong>
+            </div>
+            <div class="meter-track"><div class="meter-fill" style="width:${val}%; background:${col};"></div></div>
+          </div>
+        `;
+        detail.innerHTML = `
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 style="margin:0; font-size:19px;">${p.name}</h3>
+              <span class="tag tag-cyan">${p.short}</span>
+            </div>
+            <div style="font-size:12.5px; color:var(--primary); font-weight:600; margin:6px 0 12px;">代表系统：${p.reps}</div>
+            <p style="margin:0 0 14px; font-size:13.5px; color:var(--text-secondary);">${p.desc}</p>
+            <div style="margin-top:8px;">
+              ${meter("可控性与确定性", p.scores.det, "var(--primary)")}
+              ${meter("Token 成本效率", p.scores.cost, "var(--emerald)")}
+              ${meter("大规模并发上限", p.scores.scale, "var(--cyan)")}
+              ${meter("防冲突与容错安全性", p.scores.safety, "var(--violet)")}
+            </div>
+          </div>
+          <div class="callout warn">
+            <strong>主要边界与避坑点：</strong>${p.pitfall}
+          </div>
+        `;
+      }
+
+      PATTERNS.forEach((p, idx) => {
+        const el = document.createElement('div');
+        el.className = 'card clickable';
+        el.style.padding = '10px 14px';
+        el.innerHTML = `
+          <div style="font-weight:700; font-size:13.5px;">${p.name}</div>
+          <div style="font-size:12px; color:var(--muted);">${p.short}</div>
+        `;
+        el.onclick = () => select(idx);
+        list.appendChild(el);
+      });
+      select(0);
+    }
+
+    /* =========================================================================
+       SLIDE 9: GOOGLE/MIT CHARTS & LIVE SIMULATOR
+       ========================================================================= */
+    function renderScalingCharts() {
+      // Chart 1: Error Amplification
+      const errSvg = document.getElementById('errorAmpSvg');
+      const errData = [
+        { label: "单智能体基线", val: 1.0, col: "var(--emerald)" },
+        { label: "中心化协调验证", val: 4.4, col: "var(--amber)" },
+        { label: "无监督独立多智能体", val: 17.2, col: "var(--rose)" }
+      ];
+      errSvg.innerHTML = errData.map((d, i) => {
+        const y = 20 + i * 54;
+        const w = (d.val / 18) * 320;
+        return `
+          <text x="148" y="${y+22}" text-anchor="end" class="svg-label">${d.label}</text>
+          <rect x="160" y="${y+4}" width="${Math.max(14, w)}" height="28" rx="6" fill="${d.col}" fill-opacity="0.88"/>
+          <text x="${168 + Math.max(14, w)}" y="${y+23}" class="svg-label mono" style="fill:${d.col}">${d.val.toFixed(1)}×</text>
+        `;
+      }).join('');
+
+      // Chart 2: Parallel vs Sequential Gain
+      const gainSvg = document.getElementById('taskGainSvg');
+      const zeroX = 285;
+      const gainData = [
+        { label: "可并行拆解任务（中心化）", val: 80.9, col: "var(--emerald)" },
+        { label: "强串行规划（最优多代理）", val: -39.0, col: "var(--amber)" },
+        { label: "强串行规划（最差多代理）", val: -70.0, col: "var(--rose)" }
+      ];
+      let gOut = `<line x1="${zeroX}" y1="12" x2="${zeroX}" y2="176" class="svg-axis" stroke-dasharray="4 3"/>
+                  <text x="${zeroX}" y="188" text-anchor="middle" class="svg-muted mono">0%</text>`;
+      gainData.forEach((d, i) => {
+        const y = 22 + i * 52;
+        const px = Math.abs(d.val) * 2.05;
+        const x = d.val >= 0 ? zeroX : zeroX - px;
+        const tx = d.val >= 0 ? zeroX + px + 8 : zeroX - px - 8;
+        const anc = d.val >= 0 ? 'start' : 'end';
+        gOut += `
+          <text x="8" y="${y+20}" class="svg-label" style="font-size:12px;">${d.label}</text>
+          <rect x="${x}" y="${y+3}" width="${px}" height="24" rx="5" fill="${d.col}" fill-opacity="0.88"/>
+          <text x="${tx}" y="${y+20}" text-anchor="${anc}" class="svg-label mono" style="fill:${d.col}">${d.val > 0 ? '+' : ''}${d.val}%</text>
+        `;
+      });
+      gainSvg.innerHTML = gOut;
+    }
+
+    function updateSimulator() {
+      const acc = Number(document.getElementById('simAcc').value);
+      const par = Number(document.getElementById('simPar').value);
+      document.getElementById('simAccVal').textContent = `${acc}%`;
+      document.getElementById('simParVal').textContent = `${par}%`;
+
+      // Illustrative directional model faithful to Google/MIT qualitative+quantitative thresholds:
+      // Parallelism shifts from -55% (par=0) to +80% (par=100); capability saturation applies penalty above 45% (beta = -0.408).
+      const taskEffect = -52 + (par / 100) * 128;
+      const satPenalty = acc > 45 ? (acc - 45) * 0.408 * 1.45 : -(45 - acc) * 0.28;
+      const est = Math.max(-70, Math.min(81, taskEffect - satPenalty));
+
+      const gainEl = document.getElementById('simGainVal');
+      const tagEl = document.getElementById('simVerdictTag');
+      const advEl = document.getElementById('simAdvice');
+
+      gainEl.textContent = `${est >= 0 ? '+' : ''}${est.toFixed(1)}%`;
+      if (est >= 15) {
+        gainEl.style.color = 'var(--emerald)';
+        tagEl.className = 'tag tag-emerald';
+        tagEl.textContent = '强烈推荐：中心化多智能体编队';
+        advEl.textContent = '高并行红利远超协调损耗，建议用中心编排 + 验证闸门压制误差至 4.4× 内。';
+      } else if (est >= -5) {
+        gainEl.style.color = 'var(--amber)';
+        tagEl.className = 'tag tag-amber';
+        tagEl.textContent = '审慎边界：建议单写 + 只读子代理';
+        advEl.textContent = '处于边际收益临界区，避免复杂对等蜂群，仅对只读检索/独立审查拆分。';
+      } else {
+        gainEl.style.color = 'var(--rose)';
+        tagEl.className = 'tag tag-rose';
+        tagEl.textContent = '警告负收益：请坚守单智能体 / Ralph 循环';
+        advEl.textContent = '高串行耦合或单体能力已过 45% 饱和点，强拆多代理只会引发通信内耗与误差级联。';
+      }
+    }
+    document.getElementById('simAcc').addEventListener('input', updateSimulator);
+    document.getElementById('simPar').addEventListener('input', updateSimulator);
+
+    /* =========================================================================
+       SLIDE 10: UC BERKELEY MAST INTERACTIVE DONUT
+       ========================================================================= */
+    let selectedMast = 'design';
+    function renderMast() {
+      const svg = document.getElementById('mastDonutSvg');
+      const cx = 180, cy = 140, r = 92, sw = 32;
+      const circ = 2 * Math.PI * r;
+      let offset = 0;
+
+      let out = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--card-subtle)" stroke-width="${sw}"/>`;
+      MAST_DATA.forEach(cat => {
+        const len = (cat.pct / 100) * circ;
+        const isSel = cat.id === selectedMast;
+        out += `
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none"
+            stroke="${cat.color}" stroke-width="${isSel ? sw + 7 : sw}"
+            stroke-dasharray="${len - 3} ${circ}" stroke-dashoffset="${-offset}"
+            transform="rotate(-90 ${cx} ${cy})"
+            style="cursor:pointer; transition:all 0.2s ease;" data-mid="${cat.id}" />
+        `;
+        offset += len;
+      });
+      const active = MAST_DATA.find(c => c.id === selectedMast);
+      out += `
+        <text x="${cx}" y="${cy - 8}" text-anchor="middle" class="svg-label mono" style="font-size:26px; font-weight:800; fill:${active.color}">${active.pct}%</text>
+        <text x="${cx}" y="${cy + 16}" text-anchor="middle" class="svg-muted">占全部 1,600+ 失败轨迹</text>
+        <text x="${cx}" y="${cy + 36}" text-anchor="middle" class="svg-muted" style="font-size:11px;">点击扇区切换大类</text>
+      `;
+      svg.innerHTML = out;
+      svg.querySelectorAll('circle[data-mid]').forEach(c => {
+        c.onclick = () => { selectedMast = c.dataset.mid; renderMast(); };
+      });
+
+      const btnBar = document.getElementById('mastCatButtons');
+      btnBar.innerHTML = MAST_DATA.map(c => `
+        <button class="pill ${c.id === selectedMast ? 'active' : ''}" data-mid="${c.id}">${c.name.split(' ')[0]} ${c.pct}%</button>
+      `).join('');
+      btnBar.querySelectorAll('.pill').forEach(b => {
+        b.onclick = () => { selectedMast = b.dataset.mid; renderMast(); };
+      });
+
+      document.getElementById('mastDetailPanel').innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:16.5px;">${active.name}</strong>
+          <span class="tag tag-rose mono">${active.pct}%</span>
+        </div>
+        <p style="margin:0; font-size:13px; color:var(--text-secondary);">${active.summary}</p>
+        <div style="margin-top:4px;">
+          ${active.modes.map(m => `
+            <div class="meter-row">
+              <div class="meter-head">
+                <span>${m.name}</span>
+                <strong class="mono">${m.pct}%</strong>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill" style="width:${(m.pct / 17) * 100}%; background:${active.color};"></div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="callout success" style="margin-top:auto;">
+          <strong>工程根治对策：</strong>${active.fix}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SLIDE 11: INTERACTIVE ARCHITECTURE RECOMMENDER
+       ========================================================================= */
+    const recState = { coupling: 'serial', oracle: 'medium', horizon: 'short', budget: 'balanced' };
+
+    function renderRecommendation() {
+      let title, modeTag, stack, isolation, guardrails, redline;
+
+      if (recState.oracle === 'strong' && recState.budget === 'max' && recState.horizon === 'factory') {
+        title = "大规模分群探索 / 进化种群 + 形式化与差分神谕闭环";
+        modeTag = "科研 / 系统级集群";
+        stack = "定制 Harness（Docker + Git 锁） / AlphaEvolve 进化范式 / OpenAI 分群跨群授粉 / Antigravity /teamwork";
+        isolation = "Docker 容器或 GKE Agent Substrate 强隔离 + 独立分支/沙盒";
+        guardrails = "将编译器（GCC）、定理证明器（Lean）或程序化评测函数接入每轮自动裁判，严控 Token 预算与收敛指标。";
+        redline = "切忌在缺乏机械神谕的子任务上无脑扩容；必须防范群组局部死循环（引入跨群授粉或主动认错退出）。";
+      } else if (recState.coupling === 'serial') {
+        if (recState.horizon === 'long') {
+          title = "外部文件态硬重置循环（Initializer + Ralph Loop）+ 无上下文审查";
+          modeTag = "长程单线程保洁";
+          stack = "Ralph Wiggum Loop / DeepSeek Harness (<code>ralph</code>) / Anthropic 两阶段 Harness + Devin Review 思路";
+          isolation = "单一干净 Git 分支 + 外部 <code>feature-list.json</code> &amp; <code>claude-progress.txt</code> 持久化";
+          guardrails = "每完成 1 个原子特性即跑 E2E/单测、提交 Git 并销毁上下文重启新代理，彻底根除 Context Rot。";
+          redline = "严禁给强耦合核心模块开多写者并发（Google/MIT 实证性能可暴跌 39%–70%）。";
+        } else {
+          title = "单线程主写者 + 只读检索子代理 + 独立无上下文审查（多读单写）";
+          modeTag = "高一致性黄金范式";
+          stack = recState.budget === 'lean'
+            ? "Pi (<code>pi-coding-agent</code>) / DeepSeek Harness (<code>dsh</code>) + 轻量只读子代理"
+            : "Claude Code (Subagents) / Devin (2026 范式) / Qwen Code (<code>/coordinate</code>)";
+          isolation = "只读子代理剥夺写权限；主写者独享统一连贯上下文";
+          guardrails = "主写者交付 Diff 后，由刻意不共享历史上下文的独立 Reviewer 或 Smart Friend 外援挑刺。";
+          redline = "不要把强串行架构设计拆给多个互不通气的微型写手（防止隐式假设分裂）。";
+        }
+      } else if (recState.coupling === 'parallel') {
+        if (recState.horizon === 'factory') {
+          title = "看板控制平面 + Worktree 隔离工厂（Symphony / Mission Control）";
+          modeTag = "团队级高吞吐工厂";
+          stack = "OpenAI Symphony / GitHub Agent HQ Mission Control / Factory Missions / Gas Town (单人 20–30 舰队)";
+          isolation = "每个 Ticket 自动绑定独立 Git Worktree + 容错监督树自动重启";
+          guardrails = "先做 Harness Engineering：建设百行索引 <code>AGENTS.md</code>、极速密封 CI 与自定义架构 Linter，再放开并发数。";
+          redline = "未建好机械测试与 Linter 前严禁批量并发，否则人类 PR 审查注意力会被 AI Slop 彻底淹没。";
+        } else {
+          title = "确定性代码 DAG 扇出 / Worktree 批处理（5–100+ 并发）";
+          modeTag = "最高性价比并行";
+          stack = recState.budget === 'lean'
+            ? "DeepSeek Harness (<code>workflow</code> + 99% Prefix Cache) / Agentless 确定性脚本"
+            : "Google Antigravity (<code>run_workflow</code> Python DAG) / Claude Code (<code>/batch</code>)";
+          isolation = "并行写操作强制 <code>branch</code>/<code>worktree</code> 隔离；只读审计可直接进程内并发";
+          guardrails = "强制设定 <code>with_budget(max_tokens, max_agents, max_seconds)</code> 熔断与 JSON Schema 输出校验。";
+          redline = "不要用自然语言多轮聊天去模拟确定性 <code>for</code> 循环，否则极易触发 MAST 步骤重复死循环（15.7%）。";
+        }
+      } else {
+        // modular
+        if (recState.horizon === 'factory') {
+          title = "分层树状工厂（Planner → Sub-planner → Worker → Judge）";
+          modeTag = "超大型跨模块工程";
+          stack = "Cursor 分层编排架构 / Google Antigravity (<code>/swarm</code> 或 <code>/teamwork</code>) / Claude Code Agent Teams";
+          isolation = "Worktree / <code>share</code> 分支隔离 + 休眠节点零 Token 唤醒";
+          guardrails = "严格分离规划者、执行者与裁判者；通过共享任务依赖图或留言板同步接口契约，禁止 Workers 间无序抢锁。";
+          redline = "绝对禁止扁平对等代理共享同一状态文件加显式锁（Cursor 实证 20 代理吞吐坍塌至 2–3 个）。";
+        } else {
+          title = "共享留言板轻蜂群 / 多路复用并行（3–8 并发模块）";
+          modeTag = "中大型模块协同";
+          stack = recState.budget === 'lean'
+            ? "DeepSeek Harness (<code>subagent_fork</code> + Teams) / Oh-My-OpenCode"
+            : "Claude Code (<code>--worktree</code> / Teams) / Google Antigravity (<code>/swarm</code>) / Codex App";
+          isolation = "按模块切分独立 Git Worktrees，接口定义先冻结后并发实现";
+          guardrails = "配合独立 Auditor/CI 闸门把误差放大压制在 4.4× 以内；若验证神谕偏弱，保持人工关键节点审批。";
+          redline = "弱验证神谕下并发超过 5 路会迅速突破人类审阅带宽上限。";
+        }
+      }
+
+      document.getElementById('recommenderOutput').innerHTML = `
+        <div>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+            <span class="tag tag-primary">${modeTag}</span>
+            <span class="mono" style="font-size:12px; color:var(--muted);">LIVE RECOMMENDATION</span>
+          </div>
+          <h3 style="margin:0 0 14px; font-size:20px; line-height:1.3;">${title}</h3>
+          <div style="display:grid; gap:10px;">
+            <div class="card" style="background:var(--card-subtle); padding:11px 13px;">
+              <div style="font-size:11.5px; font-weight:700; color:var(--cyan);">推荐 Harness / 工具栈组合</div>
+              <div style="font-size:13px; margin-top:3px;">${stack}</div>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:11px 13px;">
+              <div style="font-size:11.5px; font-weight:700; color:var(--emerald);">物理与上下文隔离方案</div>
+              <div style="font-size:13px; margin-top:3px;">${isolation}</div>
+            </div>
+            <div class="card" style="background:var(--card-subtle); padding:11px 13px;">
+              <div style="font-size:11.5px; font-weight:700; color:var(--primary);">必备验证与护栏配置</div>
+              <div style="font-size:13px; margin-top:3px;">${guardrails}</div>
+            </div>
+          </div>
+        </div>
+        <div class="callout danger">
+          <strong>当前配置避坑红线：</strong>${redline}
+        </div>
+      `;
+    }
+
+    document.querySelectorAll('.pill-bar[data-group]').forEach(bar => {
+      const grp = bar.dataset.group;
+      bar.querySelectorAll('.pill').forEach(btn => {
+        btn.onclick = () => {
+          bar.querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          recState[grp] = btn.dataset.val;
+          renderRecommendation();
+        };
+      });
+    });
+
+    /* =========================================================================
+       INIT ALL INTERACTIVE MODULES
+       ========================================================================= */
+    buildNavChrome();
+    initTheses();
+    initDimensions();
+    renderQuadrant();
+    initHarnessTabs();
+    renderMatrix();
+    renderLabChart();
+    initCaseTabs();
+    initPatterns();
+    renderScalingCharts();
+    updateSimulator();
+    renderMast();
+    renderRecommendation();
+    goSlide(0);
+  </script>
+</body>
+</html>
